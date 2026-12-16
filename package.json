@@ -1,0 +1,9 @@
+{
+  "name": "dmr360hr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check public/app.js && node --check public/model.js"
+  }
+}

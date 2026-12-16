@@ -1,3 +1,37 @@
 # DMR HR & Payroll
 
-Repositori demo DMR360HR menggunakan data rekaan.
+Demo DMR360HR untuk semakan awal aliran kerja. Dua syarikat dan semua data pekerja ialah rekaan. Data demo berada dalam memori halaman dan diset semula apabila halaman dimuat semula. Pemilih peranan membolehkan aliran HR, Finance dan pekerja diuji menggunakan sesi yang sama.
+
+## Cuba demo
+
+Hidangkan folder `public` melalui pelayan web, contohnya `python3 -m http.server 8000 --directory public`. Buka aplikasi melalui URL pelayan. Jalankan `npm run check` dan `npm test` untuk semakan kod dan aliran payroll simulasi.
+
+1. Pilih Meridian Niaga dan peranan Pekerja. Rekod kehadiran dan hantar permohonan contoh.
+2. Tukar ke HR untuk semak permohonan. Pada Payroll, jana draf dan hantar kepada Finance.
+3. Tukar ke Finance untuk meluluskan payroll. Tukar semula ke HR untuk menutup contoh.
+4. Pilih Pekerja untuk menyemak slip contoh. Pilih Nusa Digital untuk memeriksa rekod simulasi yang berasingan.
+
+## Penyediaan penyedia awan
+
+| Penyedia | Konfigurasi |
+| --- | --- |
+| GitHub | Simpan demo dan konfigurasi projek. Simpan kod sistem dalaman dalam repositori persendirian sebelum kerja produksi. |
+| Netlify | Import repositori GitHub untuk demo. Direktori penerbitan ialah `public`, tanpa arahan binaan. |
+| Firebase | Sediakan projek UAT khusus dengan Authentication dan Firestore, serta projek Production yang berasingan apabila sedia. Gunakan `firebase deploy --only firestore:rules --project <PROJECT_ID_UAT>` selepas menguji peraturan dalam emulator. |
+| Hostinger | Tambah subdomain UAT yang dipersetujui melalui Domain management di Netlify. Di zon DNS Hostinger, gunakan nilai CNAME yang ditunjukkan Netlify dan semak HTTPS aktif. |
+
+Peraturan Firestore awal hanya membenarkan ahli aktif yang telah disahkan membaca dokumen syarikat dan keahliannya sendiri. Pendaftaran ahli dan semua penulisan klien ditutup. Penyediaan ahli memerlukan laluan pelayan yang disahkan. Frontend demo belum menggunakan Firebase dan ujian data demo tidak menguji peraturan Firestore.
+
+## Fasa produk
+
+- UAT HR. Sediakan onboarding syarikat dan import pekerja CSV dengan pratonton, akses mengikut syarikat, peranan HR/Finance/pengurus/pekerja, dokumen pekerja, cuti, tuntutan dan kehadiran mengikut lokasi atau syif.
+- UAT Payroll. Tambah snapshot data sumber, peraturan gaji berkuat kuasa mengikut tempoh, semakan ralat, kelulusan oleh pengguna berasingan, kunci kitaran, audit, slip pekerja serta eksport bank dan berkanun. Uji pengiraan dan fail eksport menggunakan senario rasmi sebelum digunakan untuk payroll sebenar.
+- Integrasi. Padankan jurnal dengan DMR360 Accounting. Tambah pengeksportan jurnal, padanan bayaran dengan penyata dan laporan kumpulan mengikut akses entiti.
+- Langganan. Semak harga Asas RM49/10 pekerja, Payroll RM99/15 pekerja, Bisnes RM199/30 pekerja sebulan dan Kumpulan melalui sebut harga. Pemadanan ciri dan had perlu dikuatkuasakan di pelayan sebelum langganan dibuka.
+
+## Rujukan pasaran awam
+
+- [MySyarikat di Google Play](https://play.google.com/store/apps/details?id=com.mysyarikat.app1)
+- [MySyarikat Helpdesk: geofencing](https://help.mysyarikat.com/en/article/version-30-how-to-setupdate-radius-location-in-the-attendance-location-section-update-attendance-location-5g70h1/)
+- [MySyarikat Helpdesk: payroll](https://help.mysyarikat.com/en/article/version-30-how-to-rungenerate-payroll-in-the-mysyarikat-system-qb2z4s/)
+- [MySyarikat Helpdesk: fail bank](https://help.mysyarikat.com/en/article/versi-30-bank-file-pada-payroll-payroll-bank-file-dalam-sistem-mysyarikat-h9l5xf/)

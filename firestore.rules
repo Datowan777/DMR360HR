@@ -1,0 +1,18 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function activeMember(companyId) {
+      return request.auth != null
+        && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    match /companies/{companyId} {
+      allow get: if activeMember(companyId);
+
+      match /members/{uid} {
+        allow get: if activeMember(companyId) && request.auth.uid == uid;
+      }
+    }
+  }
+}

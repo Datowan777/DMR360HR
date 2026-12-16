@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>DMR HR &amp; Payroll</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <a class="brand" href="#ringkasan"><strong>DMR<span>.</span></strong><span>HR &amp; Payroll</span></a>
+  <p class="sidebar-label">RUANG KERJA DEMO</p>
+  <label class="select-label" for="company">Syarikat</label>
+  <select id="company"><option value="meridian">Meridian Niaga</option><option value="nusa">Nusa Digital</option></select>
+  <label class="select-label" for="role">Peranan simulasi</label>
+  <select id="role"><option value="hr">HR</option><option value="finance">Finance</option><option value="employee">Pekerja</option></select>
+  <nav aria-label="Modul">
+    <a href="#ringkasan">Ringkasan</a><a href="#pekerja">Pekerja</a><a href="#kehadiran">Kehadiran</a>
+    <a href="#permohonan">Cuti &amp; Tuntutan</a><a href="#payroll">Payroll</a><a href="#pakej">Pakej</a>
+  </nav>
+</aside>
+<main>
+  <header><span id="active-company"></span><span class="pill">Data simulasi</span></header>
+  <section id="view" aria-labelledby="title"></section>
+  <p id="notice" role="status"></p>
+</main>
+</div>
+</body>
+</html>
