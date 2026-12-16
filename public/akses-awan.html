@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akses Firebase UAT | DMR HR &amp; Payroll</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="firebase-access-ui.js"></script>
+</head>
+<body>
+<main>
+  <header><a href="/">DMR HR &amp; Payroll</a><span class="pill">UAT · Data rekaan</span></header>
+  <h1>Akses syarikat di Firebase</h1>
+  <p>Gunakan akaun ujian DMR yang telah diberikan keahlian syarikat.</p>
+  <form id="sign-in" method="post">
+    <label>E-mel akaun ujian<input required type="email" name="email" autocomplete="username"></label>
+    <label>Kata laluan akaun ujian<input required type="password" name="password" autocomplete="current-password"></label>
+    <button type="submit" disabled>Log masuk</button>
+  </form>
+  <section id="company-access" hidden>
+    <form id="lookup">
+      <label>ID syarikat<input name="company" required pattern="[a-z0-9\-]+" maxlength="60" placeholder="meridian-uat"></label>
+      <button type="submit">Baca rekod syarikat</button>
+    </form>
+    <button type="button" id="sign-out" class="secondary">Log keluar</button>
+  </section>
+  <p id="notice" role="status" aria-live="polite">Memuatkan konfigurasi Firebase.</p>
+</main>
+</body>
+</html>

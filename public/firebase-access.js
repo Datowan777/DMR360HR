@@ -1,0 +1,30 @@
+const project = 'dmr360-hr-uat';
+const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
+const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+
+export async function signInUat(apiKey, email, password, request = fetch) {
+  const response = await request(authRoot + '?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true })
+  });
+  if (!response.ok) throw new Error('Log masuk Firebase gagal.');
+  const { idToken } = await response.json();
+  if (typeof idToken !== 'string' || !idToken) throw new Error('Sesi Firebase tidak sah.');
+  return idToken;
+}
+
+export async function readCompany(companyId, idToken, request = fetch) {
+  if (!/^[a-z0-9-]{1,60}$/.test(companyId)) throw new Error('ID syarikat tidak sah.');
+  const response = await request(firestoreRoot + '/companies/' + companyId, {
+    headers: { Authorization: 'Bearer ' + idToken },
+    cache: 'no-store'
+  });
+  if (response.status === 403) return { allowed: false };
+  if (response.status === 401) throw new Error('Sesi tamat. Log masuk semula.');
+  if (!response.ok) throw new Error('Firestore tidak dapat membaca rekod.');
+  const document = await response.json();
+  const name = document.fields?.name?.stringValue;
+  if (typeof name !== 'string') throw new Error('Rekod syarikat tidak lengkap.');
+  return { allowed: true, name };
+}
