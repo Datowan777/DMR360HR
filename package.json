@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check public/app.js && node --check public/model.js"
+    "check": "node --check public/app.js && node --check public/model.js && node --check public/workflows.js && node --check public/workspace-ui.js"
   }
 }

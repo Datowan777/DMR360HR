@@ -1,3 +1,5 @@
+import { audit, payrollInputs } from './workflows.js';
+
 export const plans = [
   { title: 'Asas', price: 49, seats: 10, description: 'Direktori pekerja, cuti dan kehadiran asas.' },
   { title: 'Payroll', price: 99, seats: 15, description: 'Ciri Asas, tuntutan, payroll dan slip digital.' },
@@ -11,6 +13,8 @@ export function makeCompany(name, employees) {
     employees,
     currentEmployee: employees[0].id,
     attendance: [],
+    records: {},
+    audit: [],
     requests: [{ id: 1, employee: employees[0].id, type: 'Cuti', detail: 'Cuti tahunan', status: 'Menunggu' }],
     payroll: null
   };
@@ -32,18 +36,21 @@ export function payrollAction(company, role) {
 export function advancePayroll(company, role, action) {
   if (!action || payrollAction(company, role) !== action) return false;
   if (action === 'generate') {
+    const period = currentPeriod();
     company.payroll = {
       status: 'Draf',
-      period: currentPeriod(),
+      period,
       lines: company.employees.map(employee => ({
         id: employee.id,
         name: employee.name,
-        baseSen: employee.baseSen
+        baseSen: employee.baseSen,
+        ...payrollInputs(company, employee.id, period)
       }))
     };
   } else {
     const statuses = { submit: 'Menunggu Finance', approve: 'Diluluskan', close: 'Ditutup' };
     company.payroll.status = statuses[action];
   }
+  audit(company, 'payroll', role, { id: company.payroll.period, status: company.payroll.status });
   return true;
 }

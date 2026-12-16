@@ -1,4 +1,6 @@
 import { advancePayroll, makeCompany, payrollAction, plans } from './model.js';
+import { addRecord, audit, updateRecord, workflows } from './workflows.js';
+import { reportsPage, timesheetPage, workflowPage } from './workspace-ui.js';
 
 const companies = {
   meridian: makeCompany('Meridian Niaga', [
@@ -46,7 +48,7 @@ function overview(company, role) {
   const cards = [
     [isEmployee ? 'Profil saya' : 'Pekerja aktif', isEmployee ? employee.name : company.employees.length],
     [isEmployee ? 'Permohonan saya menunggu' : 'Permohonan menunggu', requests.length],
-    [isEmployee ? 'Slip contoh' : 'Kitaran payroll contoh', payroll]
+    [isEmployee ? 'Slip contoh' : 'Kitaran payroll contoh', role === 'manager' ? '—' : payroll]
   ];
   return page('Ringkasan', 'Ruang kerja ' + escapeText(company.name) + '. Perubahan demo dipadam apabila halaman dimuat semula.',
     '<div class="grid">' + cards.map(([label, value]) => '<div class="card">' + label + '<strong>' + escapeText(value) + '</strong></div>').join('') + '</div>');
@@ -70,17 +72,19 @@ function attendancePage(company, role) {
 
 function requestsPage(company, role) {
   const requests = role === 'employee' ? company.requests.filter(item => item.employee === company.currentEmployee) : company.requests;
-  const form = role === 'employee' ? '<form id="add-request"><label>Jenis<select name="type"><option>Cuti</option><option>Tuntutan</option></select></label><label>Butiran contoh<input name="detail" required maxlength="100"></label><button>Hantar permohonan</button></form>' : '';
-  return page('Cuti &amp; Tuntutan', 'Hantar permohonan sebagai pekerja dan semak sebagai HR.',
-    form + table(['ID pekerja', 'Jenis', 'Butiran', 'Status', 'Tindakan'], requests.map(item => [
-      item.employee, escapeText(item.type), escapeText(item.detail), item.status,
-      role === 'hr' && item.status === 'Menunggu'
+  const form = role === 'employee' ? '<form id="add-request"><label>Jenis cuti<select name="category"><option>Tahunan</option><option>Sakit</option><option>Tanpa gaji</option></select></label><label>Tarikh mula<input type="date" name="date" required></label><label>Tarikh akhir<input type="date" name="end" required></label><label>Sebab contoh<input name="detail" required maxlength="100"></label><button>Hantar permohonan</button></form>' : '';
+  const canReview = ['hr', 'manager'].includes(role);
+  return page('Cuti', 'Permohonan cuti mengikut tarikh. Pengurus atau HR membuat keputusan.',
+    form + table(['ID pekerja', 'Jenis', 'Tempoh', 'Butiran', 'Status', 'Tindakan'], requests.map(item => [
+      escapeText(item.employee), escapeText(item.category ?? item.type), item.date ? escapeText(item.date + ' hingga ' + item.end) : '—', escapeText(item.detail), item.status,
+      canReview && item.status === 'Menunggu'
         ? '<button type="button" data-request="' + item.id + '" data-decision="Diluluskan">Lulus</button> <button class="secondary" type="button" data-request="' + item.id + '" data-decision="Ditolak">Tolak</button>'
         : '—'
     ])));
 }
 
 function payrollPage(company, role) {
+  if (role === 'manager') return page('Payroll', 'Slip gaji tersedia kepada pekerja dan urusan payroll kepada HR serta Finance.', '');
   const run = company.payroll;
   const action = payrollAction(company, role);
   const actionButton = action ? '<button type="button" data-payroll="' + action + '">' + actionLabels[action] + '</button>' : '';
@@ -88,8 +92,11 @@ function payrollPage(company, role) {
   const period = run && (role !== 'employee' || lines.length)
     ? '<p><strong>' + escapeText(run.period) + '</strong> · ' + run.status + '</p>'
     : '';
-  return page('Payroll', 'Simulasi gaji asas sahaja. Caruman berkanun, cukai dan pindahan bank masih dalam skop pembangunan.',
-    period + actionButton + table(['ID', 'Pekerja', 'Gaji asas contoh'], lines.map(item => [item.id, escapeText(item.name), money.format(item.baseSen / 100)])));
+  return page('Payroll', 'Jumlah simulasi sebelum caruman, cukai atau pindahan bank.',
+    period + actionButton + table(['ID', 'Pekerja', 'Gaji asas', 'Lebih masa', 'Tuntutan', 'Jumlah contoh'], lines.map(item => [
+      escapeText(item.id), escapeText(item.name), money.format(item.baseSen / 100), money.format(item.overtimeSen / 100),
+      money.format(item.claimSen / 100), money.format((item.baseSen + item.overtimeSen + item.claimSen) / 100)
+    ])));
 }
 
 function plansPage() {
@@ -100,10 +107,16 @@ function plansPage() {
     ).join('') + '</div>');
 }
 
+const ui = { escape: escapeText, table, page, money, time };
 const pages = new Map([
   ['ringkasan', overview], ['pekerja', employeesPage], ['kehadiran', attendancePage],
-  ['permohonan', requestsPage], ['payroll', payrollPage], ['pakej', plansPage]
+  ['permohonan', requestsPage], ['payroll', payrollPage], ['pakej', plansPage],
+  ['timesheet', (company, role) => timesheetPage(company, role, ui)],
+  ['laporan', (company, role) => reportsPage(company, role, ui)]
 ]);
+for (const module of Object.keys(workflows)) {
+  pages.set(module, (company, role) => workflowPage(module, company, role, ui));
+}
 
 function render(message = '') {
   const requestedPage = location.hash.slice(1);
@@ -123,6 +136,14 @@ view.addEventListener('submit', event => {
   const company = companies[companyPicker.value];
   const role = rolePicker.value;
   const values = new FormData(event.target);
+  if (event.target.dataset.workflow) {
+    const error = addRecord(company, event.target.dataset.workflow, role, values);
+    if (error) {
+      notice.textContent = error;
+      return;
+    }
+    return render('Rekod contoh disimpan.');
+  }
   if (event.target.id === 'add-employee' && role === 'hr') {
     const name = values.get('name').trim();
     const department = values.get('department').trim();
@@ -134,8 +155,20 @@ view.addEventListener('submit', event => {
   }
   if (event.target.id === 'add-request' && role === 'employee') {
     const detail = values.get('detail').trim();
-    if (!detail) return render('Isi butiran contoh.');
-    company.requests.push({ id: company.requests.length + 1, employee: company.currentEmployee, type: values.get('type'), detail, status: 'Menunggu' });
+    const date = values.get('date');
+    const end = values.get('end');
+    if (!detail || !date || !end || end < date) {
+      notice.textContent = 'Isi sebab dan pastikan tarikh akhir pada atau selepas tarikh mula.';
+      return;
+    }
+    if (company.requests.some(record => record.employee === company.currentEmployee && record.type === 'Cuti' &&
+      record.status !== 'Ditolak' && record.date && record.date <= end && record.end >= date)) {
+      notice.textContent = 'Tarikh bertindih dengan permohonan sedia ada.';
+      return;
+    }
+    const request = { id: company.requests.length + 1, employee: company.currentEmployee, type: 'Cuti', category: values.get('category'), detail, date, end, status: 'Menunggu' };
+    company.requests.push(request);
+    audit(company, 'cuti', role, request);
     render('Permohonan contoh dihantar.');
   }
 });
@@ -149,10 +182,16 @@ view.addEventListener('click', event => {
     company.attendance.push({ id: company.currentEmployee, action: button.dataset.clock, timestamp: new Date() });
     render('Kehadiran contoh direkod.');
   }
-  if (button.dataset.request && role === 'hr') {
+  if (button.dataset.workflow && button.dataset.record) {
+    const updated = updateRecord(company, button.dataset.workflow, role, Number(button.dataset.record), button.dataset.status);
+    return render(updated ? 'Keputusan contoh direkod.' : 'Rekod dikunci atau tindakan tiada dalam peranan ini.');
+  }
+  if (button.dataset.request && ['hr', 'manager'].includes(role)) {
     const request = company.requests.find(item => item.id === Number(button.dataset.request) && item.status === 'Menunggu');
     if (request) {
+      if (!['Diluluskan', 'Ditolak'].includes(button.dataset.decision)) return;
       request.status = button.dataset.decision;
+      audit(company, 'cuti', role, request);
       render('Keputusan permohonan contoh direkod.');
     }
   }

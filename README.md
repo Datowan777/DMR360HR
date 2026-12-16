@@ -35,3 +35,18 @@ Peraturan Firestore awal hanya membenarkan ahli aktif yang telah disahkan membac
 - [MySyarikat Helpdesk: geofencing](https://help.mysyarikat.com/en/article/version-30-how-to-setupdate-radius-location-in-the-attendance-location-section-update-attendance-location-5g70h1/)
 - [MySyarikat Helpdesk: payroll](https://help.mysyarikat.com/en/article/version-30-how-to-rungenerate-payroll-in-the-mysyarikat-system-qb2z4s/)
 - [MySyarikat Helpdesk: fail bank](https://help.mysyarikat.com/en/article/versi-30-bank-file-pada-payroll-payroll-bank-file-dalam-sistem-mysyarikat-h9l5xf/)
+
+## Liputan modul UAT dan kerja berbaki
+
+Rujukan inventori ialah [kategori Helpdesk MySyarikat](https://help.mysyarikat.com/en/). DMR menggunakan antara muka sendiri dan aliran Pengurus/HR, Finance dan pekerja. UAT menggunakan data rekaan dalam memori pelayar.
+
+| Keluarga modul | Tersedia di UAT | Kerja berbaki |
+| --- | --- | --- |
+| Pekerja, organisasi, perjalanan dan surat | Direktori, cawangan/jabatan, tugasan perjalanan, draf dan penerbitan surat | Profil penuh, import, carta hierarki, templat dan dokumen |
+| Kehadiran, jadual dan laporan masa | Masuk/keluar, pasangan sesi dan jadual syif semasa | GPS, radius lokasi, swafoto, lewat/awal, pembetulan, hari rehat dan rehat syif |
+| Cuti, keluar pejabat, lebih masa dan tuntutan | Tarikh cuti, semakan bertindih, kelulusan, dua semakan tuntutan dan snapshot payroll | Polisi serta baki cuti, had masa keluar, kadar lebih masa, lampiran dan peraturan potong gaji |
+| Payroll, baucar dan pendahuluan | Draf dan kelulusan mengikut peranan simulasi, slip contoh, baucar dan keputusan pendahuluan | Caruman dan PCB, fail bank, pembayaran, EA/E, penutupan bulanan berulang serta jurnal DMR360 Accounting |
+| Takwim, hebahan dan prestasi | Acara, takwim cuti, penerbitan hebahan, sasaran dan hasil penilaian | Kalendar cuti umum, pemberitahuan, penilaian berjadual dan aplikasi mudah alih |
+| Tetapan, syarikat dan langganan | Pemilih syarikat/peranan demo dan halaman pakej | Firebase Authentication, peranan pelayan, data awan, pemisahan multi-syarikat yang diuji, rujukan, langganan dan penguatkuasaan kuota |
+
+Di UAT, Finance menyemak tuntutan yang sudah disokong oleh Pengurus atau HR. Tuntutan dan lebih masa yang diluluskan direkodkan dalam snapshot draf payroll mengikut bulan dan syarikat. Jejak audit hanya untuk UAT. Akses sebenar perlu dikuatkuasakan di backend.

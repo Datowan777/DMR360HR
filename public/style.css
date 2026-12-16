@@ -38,3 +38,6 @@ form label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
 form input{min-width:0;max-width:100%}
 #notice{color:#0b6458;font-weight:700;margin-top:16px}
 @media(max-width:750px){.shell{display:block}.sidebar{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}.brand,nav{grid-column:1/-1}.sidebar-label{display:none}.select-label{grid-row:2;margin:0}nav{display:flex;flex-wrap:wrap;margin-top:8px;gap:2px}nav a{padding:6px 8px}header{height:59px}.grid{grid-template-columns:1fr}}
+@media(min-width:751px){.sidebar{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}nav{gap:2px}nav a{padding:7px 10px}}
+td button{margin-bottom:3px}
+form label:has(input[type="date"]),form label:has(input[type="time"]){min-width:130px}
