@@ -17,11 +17,12 @@ service cloud.firestore {
 
     match /companies/{companyId} {
       function activeMember() {
-        return request.auth != null && membership().active == true;
+        return request.auth != null && exists(memberPath())
+          && get(memberPath()).data.get('active', false) == true;
       }
 
-      function membership() {
-        return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data;
+      function memberPath() {
+        return /databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid);
       }
 
       function uatCompany() {
@@ -29,7 +30,8 @@ service cloud.firestore {
       }
 
       function hasRole(roles) {
-        return uatCompany() && verifiedAccount() && activeMember() && membership().role in roles;
+        return uatCompany() && verifiedAccount() && activeMember()
+          && get(memberPath()).data.get('role', '') in roles;
       }
 
       function ownerOrHr() {
