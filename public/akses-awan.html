@@ -3,29 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Akses Firebase UAT | DMR HR &amp; Payroll</title>
+  <title>Dashboard Firebase UAT | DMR HR &amp; Payroll</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="firebase-access-ui.js"></script>
 </head>
 <body>
-<main>
-  <header><a href="/">DMR HR &amp; Payroll</a><span class="pill">UAT · Data rekaan</span></header>
-  <h1>Akses syarikat di Firebase</h1>
-  <p>Gunakan akaun DMR yang telah diberikan akses UAT.</p>
+<main class="uat">
+  <header><a href="/">DMR HR &amp; Payroll</a><span class="pill">UAT · Data simulasi</span></header>
+  <h1 id="heading">Dashboard Firebase UAT</h1>
   <form id="sign-in" method="post">
     <label>E-mel akaun ujian<input required type="email" name="email" autocomplete="username"></label>
     <label>Kata laluan akaun ujian<input required type="password" name="password" autocomplete="current-password"></label>
     <button type="submit" disabled>Log masuk</button>
   </form>
-  <section id="company-access" hidden>
-    <p id="uat-owner" hidden><strong>Owner UAT</strong> · Bacaan rekod syarikat simulasi</p>
-    <form id="lookup">
-      <label>ID syarikat<input name="company" required pattern="[a-z0-9\-]+" maxlength="60" placeholder="meridian-uat"></label>
-      <button type="submit">Baca rekod syarikat</button>
-    </form>
-    <button type="button" id="sign-out" class="secondary">Log keluar</button>
-  </section>
   <p id="notice" role="status" aria-live="polite">Memuatkan konfigurasi Firebase.</p>
+  <section id="company-access" hidden>
+    <div class="uat-toolbar">
+      <label>Syarikat UAT<select id="company"></select></label>
+      <button type="button" id="refresh" class="secondary">Muat semula</button>
+      <button type="button" id="sign-out" class="secondary">Log keluar</button>
+    </div>
+    <div id="company-summary" class="grid"></div>
+    <section id="employee" hidden>
+      <h2>Kehadiran saya</h2>
+      <div class="uat-toolbar">
+        <button type="button" id="clock-in" disabled>Clock In</button>
+        <button type="button" id="clock-out" disabled>Clock Out</button>
+      </div>
+      <dialog id="camera">
+        <h2 id="camera-title">Ambil selfie</h2>
+        <p id="camera-status" role="status"></p>
+        <video id="camera-video" autoplay muted playsinline hidden></video>
+        <img id="camera-photo" alt="Pratonton selfie" hidden>
+        <div class="uat-toolbar">
+          <button type="button" id="capture" disabled>Ambil selfie</button>
+          <button type="button" id="confirm-clock" disabled>Simpan rekod</button>
+          <button type="button" id="cancel-clock" class="secondary">Batal</button>
+        </div>
+      </dialog>
+      <h3>10 sesi terkini</h3>
+      <ul id="shifts"></ul>
+      <h2>Cuti dan tuntutan saya</h2>
+      <form id="request-form" method="post">
+        <label>Jenis<select name="kind"><option value="cuti">Cuti</option><option value="tuntutan">Tuntutan</option></select></label>
+        <label>Tarikh mula atau tarikh tuntutan<input name="date" type="date" required></label>
+        <label id="end-date">Tarikh akhir<input name="endDate" type="date" required></label>
+        <label id="amount" hidden>Jumlah tuntutan (RM)<input name="amount" type="number" min="0.01" max="100000" step="0.01" disabled></label>
+        <label>Butiran simulasi<input name="detail" maxlength="200" required></label>
+        <button type="submit">Hantar permohonan</button>
+      </form>
+    </section>
+    <section id="management" hidden>
+      <h2>Pekerja dan kehadiran</h2>
+      <label>Pekerja simulasi<select id="staff"></select></label>
+      <p id="staff-attendance"></p>
+      <h2>Cuti dan tuntutan pekerja</h2>
+    </section>
+    <section id="requests" hidden>
+      <ul id="request-list"></ul>
+      <button type="button" id="more-requests" class="secondary" hidden>Papar lagi</button>
+    </section>
+  </section>
 </main>
 </body>
 </html>

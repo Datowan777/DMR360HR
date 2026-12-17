@@ -1,5 +1,5 @@
 const project = 'dmr360-hr-uat';
-const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
+export const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
 const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
 
 export async function signInUat(apiKey, email, password, request = fetch) {

@@ -20,7 +20,13 @@ Hidangkan folder `public` melalui pelayan web, contohnya `python3 -m http.server
 | Firebase | Sediakan projek UAT khusus dengan Authentication dan Firestore, serta projek Production yang berasingan apabila sedia. Gunakan `firebase deploy --only firestore:rules --project <PROJECT_ID_UAT>` selepas menguji peraturan dalam emulator. |
 | Hostinger | Tambah subdomain UAT yang dipersetujui melalui Domain management di Netlify. Di zon DNS Hostinger, gunakan nilai CNAME yang ditunjukkan Netlify dan semak HTTPS aktif. |
 
-Peraturan Firestore awal hanya membenarkan ahli aktif yang telah disahkan membaca dokumen syarikat dan keahliannya sendiri. Pendaftaran ahli dan semua penulisan klien ditutup. Penyediaan ahli memerlukan laluan pelayan yang disahkan. Frontend demo belum menggunakan Firebase dan ujian data demo tidak menguji peraturan Firestore.
+## Dashboard Firebase UAT
+
+Buka `/akses-awan.html`. Owner UAT boleh pilih dua syarikat simulasi, menyemak ahli dan kehadiran serta membaca permohonan. Ahli aktif dengan e-mel disahkan dan medan `role: "employee"` boleh merekod Clock In dan Clock Out dari dashboard dengan kamera depan, membaca 10 sesi terkini, serta menghantar cuti dan tuntutan. Ahli aktif dengan e-mel disahkan dan `role: "hr"` boleh menyemak rekod dan memberi keputusan permohonan. Sediakan keahlian melalui konsol pentadbir Firebase di `companies/{companyId}/members/{uid}` dengan `active: true`, peranan dan `displayName` jika ada.
+
+Setiap sesi menyimpan dua swafoto JPEG terhad kepada 90 KB setiap satu sebagai lampiran Firestore pada dokumen syif UAT. Permulaan dan penutupan syif menggunakan masa pelayan dan kemas kini atomik. Gunakan akaun dan bukti simulasi sahaja dalam projek ini. Payroll dan modul lain pada halaman utama masih menggunakan data demo dalam memori.
+
+Sebelum penerbitan, uji peraturan emulator dengan akaun simulasi Owner, HR dan dua pekerja berlainan syarikat. Uji dua permintaan Clock In serentak, Clock Out, capaian rentas syarikat, kehadiran tanpa gambar, cuti dan tuntutan. Selepas peraturan diterbitkan, ulang ujian di UAT melalui HTTPS.
 
 ## Fasa produk
 

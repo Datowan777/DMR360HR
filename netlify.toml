@@ -5,5 +5,6 @@
   for = "/*"
   [headers.values]
     X-Content-Type-Options = "nosniff"
+    Permissions-Policy = "camera=(self), microphone=()"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://firestore.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://firestore.googleapis.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"

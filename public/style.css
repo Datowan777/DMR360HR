@@ -41,3 +41,12 @@ form input{min-width:0;max-width:100%}
 @media(min-width:751px){.sidebar{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}nav{gap:2px}nav a{padding:7px 10px}}
 td button{margin-bottom:3px}
 form label:has(input[type="date"]),form label:has(input[type="time"]){min-width:130px}
+
+.uat { max-width: 72rem; margin: auto; }
+.uat-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: 1rem 0; }
+.uat [hidden] { display: none !important; }
+.uat li { margin-block: .75rem; }
+.uat li button { margin: .35rem .35rem 0 0; }
+.uat dialog { width: min(30rem, 90%); border: 1px solid #d8dee6; border-radius: 1rem; padding: 1rem; }
+.uat dialog::backdrop { background: #182337b3; }
+.uat video, .uat dialog img { display: block; width: 100%; max-height: min(48vh, 24rem); object-fit: contain; background: #101827; border-radius: .5rem; }

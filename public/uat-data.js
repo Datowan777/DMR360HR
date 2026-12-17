@@ -1,0 +1,127 @@
+import { firestoreRoot } from './firebase-access.js';
+
+const companies = ['meridian-uat', 'nusa-uat'];
+const documents = firestoreRoot.split('/v1/')[1];
+const companyPath = company => {
+  if (!companies.includes(company)) throw new Error('Syarikat UAT tidak sah.');
+  return 'companies/' + company;
+};
+
+async function firestore(path, token, body) {
+  const response = await fetch(firestoreRoot + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
+    cache: 'no-store',
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (response.status === 404 && !body) return null;
+  if (response.status === 401) throw new Error('Sesi tamat. Log masuk semula.');
+  if (response.status === 403) throw new Error('Akses ditolak oleh Firebase UAT.');
+  if ([400, 409, 412].includes(response.status)) throw new Error('Rekod berubah atau tidak sah. Muat semula dan cuba lagi.');
+  if (!response.ok) throw new Error('Firebase UAT tidak dapat memproses rekod.');
+  return response.json();
+}
+
+const get = (path, session) => firestore('/' + path, session.idToken);
+const attendancePath = (company, session) => companyPath(company) + '/attendance/' + session.uid;
+const requestsPath = (company, uid) => companyPath(company) + '/staffRequests/' + uid + '/entries';
+
+function write(path, fields, timeField, currentDocument, updateMask) {
+  return {
+    update: { name: documents + '/' + path, fields },
+    ...(timeField && { updateTransforms: [{ fieldPath: timeField, setToServerValue: 'REQUEST_TIME' }] }),
+    currentDocument,
+    ...(updateMask && { updateMask: { fieldPaths: updateMask } })
+  };
+}
+
+const commit = (session, writes) => firestore(':commit', session.idToken, { writes });
+const value = stringValue => ({ stringValue });
+
+export async function getMembership(company, session) {
+  try {
+    const record = await get(companyPath(company) + '/members/' + session.uid, session);
+    return record?.fields?.active?.booleanValue === true ? record.fields.role?.stringValue ?? 'member' : null;
+  } catch (error) {
+    if (error.message === 'Akses ditolak oleh Firebase UAT.') return null;
+    throw error;
+  }
+}
+
+function query(parent, session, collectionId, { fields, sort, limit = 30, after } = {}) {
+  const orderBy = sort ? [{ field: { fieldPath: sort }, direction: 'DESCENDING' }, { field: { fieldPath: '__name__' }, direction: 'DESCENDING' }] : undefined;
+  return firestore('/' + parent + ':runQuery', session.idToken, {
+    structuredQuery: {
+      from: [{ collectionId }],
+      ...(fields && { select: { fields: fields.map(fieldPath => ({ fieldPath })) } }),
+      orderBy,
+      ...(after && { startAt: { before: false, values: [after.fields[sort], { referenceValue: after.name }] } }),
+      limit
+    }
+  }).then(rows => (rows ?? []).flatMap(row => row.document ? [row.document] : []));
+}
+
+export async function readAttendance(company, session) {
+  const path = attendancePath(company, session);
+  const [state, shifts] = await Promise.all([
+    get(path, session),
+    query(path, session, 'shifts', { fields: ['clockInAt', 'clockOutAt'], sort: 'clockInAt', limit: 10 })
+  ]);
+  return { state, shifts };
+}
+
+export async function recordAttendance(company, session, state, photo) {
+  const path = attendancePath(company, session);
+  const clockedIn = state?.fields?.clockedIn?.booleanValue === true;
+  const shiftId = clockedIn ? state.fields.shiftId.stringValue : crypto.randomUUID();
+  const photoFields = clockedIn ? { clockOutSelfie: { bytesValue: photo } } : { clockInSelfie: { bytesValue: photo } };
+  await commit(session, [
+    write(path, { clockedIn: { booleanValue: !clockedIn }, shiftId: value(shiftId) }, null,
+      state ? { updateTime: state.updateTime } : { exists: false }),
+    write(path + '/shifts/' + shiftId, photoFields, clockedIn ? 'clockOutAt' : 'clockInAt',
+      { exists: clockedIn }, clockedIn ? ['clockOutSelfie'] : undefined)
+  ]);
+}
+
+export async function countClockedIn(company, session) {
+  const rows = await firestore('/' + companyPath(company) + ':runAggregationQuery', session.idToken, {
+    structuredAggregationQuery: {
+      structuredQuery: {
+        from: [{ collectionId: 'attendance' }],
+        where: { fieldFilter: { field: { fieldPath: 'clockedIn' }, op: 'EQUAL', value: { booleanValue: true } } }
+      },
+      aggregations: [{ alias: 'clockedIn', count: {} }]
+    }
+  });
+  return Number(rows.find(row => row.result)?.result.aggregateFields.clockedIn.integerValue ?? 0);
+}
+
+export function getAttendanceState(company, session, uid) {
+  return get(companyPath(company) + '/attendance/' + uid, session);
+}
+
+export function getShift(company, session, uid, shiftId) {
+  return get(companyPath(company) + '/attendance/' + uid + '/shifts/' + shiftId, session);
+}
+
+export async function submitRequest(company, session, { kind, detail, date, endDate, amountSen }) {
+  await commit(session, [write(requestsPath(company, session.uid) + '/' + crypto.randomUUID(), {
+    kind: value(kind), detail: value(detail), date: value(date), endDate: value(endDate),
+    amountSen: { integerValue: String(amountSen) }, status: value('Menunggu')
+  }, 'submittedAt', { exists: false })]);
+}
+
+export function listRequests(company, session, uid, after) {
+  const path = requestsPath(company, uid);
+  return query(path.slice(0, -'/entries'.length), session, 'entries', { sort: 'submittedAt', after });
+}
+
+export async function reviewRequest(session, record, decision) {
+  const path = record.name.slice(documents.length + 1);
+  await commit(session, [write(path, { status: value(decision) }, 'reviewedAt',
+    { updateTime: record.updateTime }, ['status'])]);
+}
+
+export function listMembers(company, session) {
+  return query(companyPath(company), session, 'members', { limit: 100 });
+}
