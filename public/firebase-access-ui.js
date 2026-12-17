@@ -1,4 +1,4 @@
-import { hasUatOwnerRole, readCompany, signInUat } from './firebase-access.js';
+import { hasUatOwnerRole, isEmailVerified, readCompany, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
   advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
   listMembers, listRequests, listWorkspace, publishSlip, readAttendance, recordAttendance,
@@ -7,6 +7,7 @@ import {
 
 const ui = id => document.getElementById(id);
 const signIn = ui('sign-in');
+const verificationButton = ui('send-verification');
 const companyPicker = ui('company');
 const staffPicker = ui('staff');
 const requestForm = ui('request-form');
@@ -21,6 +22,7 @@ const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR
 const companies = { 'meridian-uat': 'Meridian Niaga UAT', 'nusa-uat': 'Nusa Digital UAT' };
 let apiKey;
 let session;
+let pendingVerification;
 let memberships;
 let isOwner;
 let view;
@@ -354,10 +356,19 @@ signIn.onsubmit = async event => {
   event.preventDefault();
   const button = signIn.querySelector('button');
   button.disabled = true;
+  pendingVerification = undefined;
+  verificationButton.hidden = true;
   const { email, password } = Object.fromEntries(new FormData(signIn));
   signIn.reset();
   try {
     const account = await signInUat(apiKey, email, password);
+    if (!(await isEmailVerified(apiKey, account))) {
+      pendingVerification = account;
+      verificationButton.disabled = false;
+      verificationButton.hidden = false;
+      notice('Sahkan emel akaun sebelum membuka dashboard.');
+      return;
+    }
     const ids = Object.keys(companies);
     const [owner, ...roles] = await Promise.all([
       hasUatOwnerRole(account.uid, account.idToken),
@@ -376,6 +387,23 @@ signIn.onsubmit = async event => {
     notice(error.message);
   } finally {
     button.disabled = false;
+  }
+};
+
+verificationButton.onclick = async () => {
+  const account = pendingVerification;
+  if (!account) return;
+  verificationButton.disabled = true;
+  try {
+    await sendVerificationEmail(apiKey, account);
+    if (pendingVerification !== account) return;
+    pendingVerification = undefined;
+    verificationButton.hidden = true;
+    notice('Emel pengesahan telah dihantar. Buka pautan dalam emel, kemudian log masuk semula.');
+  } catch (error) {
+    if (pendingVerification !== account) return;
+    notice(error.message);
+    verificationButton.disabled = false;
   }
 };
 

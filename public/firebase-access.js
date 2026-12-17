@@ -1,17 +1,35 @@
 const project = 'dmr360-hr-uat';
 export const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
-const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:';
 
-export async function signInUat(apiKey, email, password, request = fetch) {
-  const response = await request(authRoot + '?key=' + encodeURIComponent(apiKey), {
+function authRequest(operation, apiKey, body, request) {
+  return request(authRoot + operation + '?key=' + encodeURIComponent(apiKey), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, returnSecureToken: true })
+    body: JSON.stringify(body)
   });
+}
+
+export async function signInUat(apiKey, email, password, request = fetch) {
+  const response = await authRequest('signInWithPassword', apiKey,
+    { email, password, returnSecureToken: true }, request);
   if (!response.ok) throw new Error('Log masuk Firebase gagal.');
   const { idToken, localId } = await response.json();
   if (typeof idToken !== 'string' || !idToken || typeof localId !== 'string' || !localId) throw new Error('Sesi Firebase tidak sah.');
   return { idToken, uid: localId };
+}
+
+export async function isEmailVerified(apiKey, session, request = fetch) {
+  const response = await authRequest('lookup', apiKey, { idToken: session.idToken }, request);
+  if (!response.ok) throw new Error('Pengesahan emel tidak dapat disemak.');
+  const { users } = await response.json();
+  return users?.[0]?.emailVerified === true;
+}
+
+export async function sendVerificationEmail(apiKey, session, request = fetch) {
+  const response = await authRequest('sendOobCode', apiKey,
+    { requestType: 'VERIFY_EMAIL', idToken: session.idToken }, request);
+  if (!response.ok) throw new Error('Firebase tidak dapat menghantar emel pengesahan.');
 }
 
 export async function readCompany(companyId, idToken, request = fetch) {
