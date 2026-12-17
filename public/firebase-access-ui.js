@@ -1,9 +1,10 @@
-import { readCompany, signInUat } from './firebase-access.js';
+import { hasUatOwnerRole, readCompany, signInUat } from './firebase-access.js';
 
 const signIn = document.querySelector('#sign-in');
 const signInButton = signIn.querySelector('button');
 const section = document.querySelector('#company-access');
 const lookup = document.querySelector('#lookup');
+const ownerLabel = document.querySelector('#uat-owner');
 const lookupButton = lookup.querySelector('button');
 const notice = document.querySelector('#notice');
 let idToken;
@@ -26,11 +27,16 @@ signIn.addEventListener('submit', async event => {
   const { email, password } = Object.fromEntries(new FormData(signIn));
   signIn.reset();
   try {
-    idToken = await signInUat(apiKey, email, password);
+    const session = await signInUat(apiKey, email, password);
+    idToken = session.idToken;
     signIn.style.display = 'none';
     section.hidden = false;
     lookup.elements.company.focus();
     notice.textContent = 'Log masuk berjaya. Masukkan ID syarikat.';
+    void hasUatOwnerRole(session.uid, session.idToken).then(isOwner => {
+      if (idToken === session.idToken) ownerLabel.hidden = !isOwner;
+    }).catch(() => {});
+
   } catch (error) {
     notice.textContent = error.message;
   } finally {
@@ -57,6 +63,7 @@ lookup.addEventListener('submit', async event => {
 document.querySelector('#sign-out').addEventListener('click', () => {
   idToken = undefined;
   section.hidden = true;
+  ownerLabel.hidden = true;
   lookup.reset();
   signIn.style.display = '';
   signIn.elements.email.focus();

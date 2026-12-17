@@ -7,8 +7,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.active == true;
     }
 
+    function verifiedAccount() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isUatOwner() {
+      return verifiedAccount()
+        && exists(/databases/$(database)/documents/uatOwners/$(request.auth.uid));
+    }
+
+    match /uatOwners/{uid} {
+      allow get: if verifiedAccount() && request.auth.uid == uid;
+    }
+
     match /companies/{companyId} {
-      allow get: if activeMember(companyId);
+      allow get: if (companyId in ['meridian-uat', 'nusa-uat'] && isUatOwner())
+        || activeMember(companyId);
 
       match /members/{uid} {
         allow get: if activeMember(companyId) && request.auth.uid == uid;

@@ -11,13 +11,14 @@
 <main>
   <header><a href="/">DMR HR &amp; Payroll</a><span class="pill">UAT · Data rekaan</span></header>
   <h1>Akses syarikat di Firebase</h1>
-  <p>Gunakan akaun ujian DMR yang telah diberikan keahlian syarikat.</p>
+  <p>Gunakan akaun DMR yang telah diberikan akses UAT.</p>
   <form id="sign-in" method="post">
     <label>E-mel akaun ujian<input required type="email" name="email" autocomplete="username"></label>
     <label>Kata laluan akaun ujian<input required type="password" name="password" autocomplete="current-password"></label>
     <button type="submit" disabled>Log masuk</button>
   </form>
   <section id="company-access" hidden>
+    <p id="uat-owner" hidden><strong>Owner UAT</strong> · Bacaan rekod syarikat simulasi</p>
     <form id="lookup">
       <label>ID syarikat<input name="company" required pattern="[a-z0-9\-]+" maxlength="60" placeholder="meridian-uat"></label>
       <button type="submit">Baca rekod syarikat</button>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readCompany, signInUat } from '../public/firebase-access.js';
+import { hasUatOwnerRole, readCompany, signInUat } from '../public/firebase-access.js';
 
 test('company read uses Firebase authentication and handles a Firestore denial', async () => {
   const allowed = await readCompany('meridian-uat', 'test-token', async (url, options) => {
@@ -13,11 +13,21 @@ test('company read uses Firebase authentication and handles a Firestore denial',
   await assert.rejects(readCompany('../other', 'test-token', () => assert.fail('Invalid path was requested')), /ID syarikat/);
 });
 
-test('sign-in returns only the Firebase ID token to the session UI', async () => {
+test('sign-in returns the ID token and UID to the session UI', async () => {
   const token = await signInUat('test-key', 'uat@example.test', 'test-password', async (url, options) => {
     assert.match(url, /accounts:signInWithPassword\?key=test-key$/);
     assert.equal(JSON.parse(options.body).returnSecureToken, true);
-    return Response.json({ idToken: 'test-token', refreshToken: 'ignored' });
+    return Response.json({ idToken: 'test-token', localId: 'test-uid', refreshToken: 'ignored' });
   });
-  assert.equal(token, 'test-token');
+  assert.deepEqual(token, { idToken: 'test-token', uid: 'test-uid' });
+});
+
+test('owner role is read from the authenticated Firestore record', async () => {
+  assert.equal(await hasUatOwnerRole('test-uid', 'test-token', async (url, options) => {
+    assert.match(url, /documents\/uatOwners\/test-uid$/);
+    assert.equal(options.headers.Authorization, 'Bearer test-token');
+    return new Response('{}', { status: 200 });
+  }), true);
+  assert.equal(await hasUatOwnerRole('test-uid', 'test-token', async () => new Response(null, { status: 403 })), false);
+  assert.equal(await hasUatOwnerRole('../other', 'test-token', () => assert.fail()), false);
 });

@@ -9,9 +9,9 @@ export async function signInUat(apiKey, email, password, request = fetch) {
     body: JSON.stringify({ email, password, returnSecureToken: true })
   });
   if (!response.ok) throw new Error('Log masuk Firebase gagal.');
-  const { idToken } = await response.json();
-  if (typeof idToken !== 'string' || !idToken) throw new Error('Sesi Firebase tidak sah.');
-  return idToken;
+  const { idToken, localId } = await response.json();
+  if (typeof idToken !== 'string' || !idToken || typeof localId !== 'string' || !localId) throw new Error('Sesi Firebase tidak sah.');
+  return { idToken, uid: localId };
 }
 
 export async function readCompany(companyId, idToken, request = fetch) {
@@ -27,4 +27,13 @@ export async function readCompany(companyId, idToken, request = fetch) {
   const name = document.fields?.name?.stringValue;
   if (typeof name !== 'string') throw new Error('Rekod syarikat tidak lengkap.');
   return { allowed: true, name };
+}
+
+export async function hasUatOwnerRole(uid, idToken, request = fetch) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) return false;
+  const response = await request(firestoreRoot + '/uatOwners/' + uid, {
+    headers: { Authorization: 'Bearer ' + idToken },
+    cache: 'no-store'
+  });
+  return response.ok;
 }
