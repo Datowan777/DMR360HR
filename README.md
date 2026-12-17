@@ -28,6 +28,13 @@ Setiap sesi menyimpan dua swafoto JPEG terhad kepada 90 KB setiap satu sebagai l
 
 Sebelum penerbitan, uji peraturan emulator dengan akaun simulasi Owner, HR dan dua pekerja berlainan syarikat. Uji dua permintaan Clock In serentak, Clock Out, capaian rentas syarikat, kehadiran tanpa gambar, cuti dan tuntutan. Selepas peraturan diterbitkan, ulang ujian di UAT melalui HTTPS.
 
+### Dashboard pekerja dan majikan
+
+Di halaman akses awan, pekerja disahkan menggunakan dashboard Kerja Hari Ini. Owner UAT dan HR membuka Pusat Kawalan Majikan. Pilih pekerja simulasi untuk semak cuti, OT dan tuntutan, tugaskan arahan, tetapkan KPI atau terbitkan satu slip simulasi bagi setiap bulan. Pekerja boleh mengesahkan arahan dan merekod catatan hasil. Akses modul ini dikawal melalui Firestore Rules dan memerlukan versi peraturan yang sepadan.
+
+Slip UAT menggunakan gaji kasar dan potongan yang diisi oleh majikan. Pekerja boleh membuka slip sendiri dan menggunakan fungsi Cetak / Simpan PDF. Draf dan pengiraan payroll berkanun kekal di luar aliran slip UAT ini.
+
+
 ## Fasa produk
 
 - UAT HR. Sediakan onboarding syarikat dan import pekerja CSV dengan pratonton, akses mengikut syarikat, peranan HR/Finance/pengurus/pekerja, dokumen pekerja, cuti, tuntutan dan kehadiran mengikut lokasi atau syif.

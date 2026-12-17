@@ -104,10 +104,11 @@ export function getShift(company, session, uid, shiftId) {
   return get(companyPath(company) + '/attendance/' + uid + '/shifts/' + shiftId, session);
 }
 
-export async function submitRequest(company, session, { kind, detail, date, endDate, amountSen }) {
+export async function submitRequest(company, session, { kind, detail, date, endDate, amountSen, minutes }) {
   await commit(session, [write(requestsPath(company, session.uid) + '/' + crypto.randomUUID(), {
     kind: value(kind), detail: value(detail), date: value(date), endDate: value(endDate),
-    amountSen: { integerValue: String(amountSen) }, status: value('Menunggu')
+    amountSen: integer(amountSen), status: value('Menunggu'),
+    ...(kind === 'ot' && { minutes: integer(minutes) })
   }, 'submittedAt', { exists: false })]);
 }
 
@@ -124,4 +125,43 @@ export async function reviewRequest(session, record, decision) {
 
 export function listMembers(company, session) {
   return query(companyPath(company), session, 'members', { limit: 100 });
+}
+
+const integer = number => ({ integerValue: String(number) });
+const workspacePath = (company, uid) => companyPath(company) + '/staffWorkspace/' + uid;
+
+export function listWorkspace(company, session, uid, collection) {
+  return query(workspacePath(company, uid), session, collection, {
+    sort: collection === 'tasks' ? 'createdAt' : 'period'
+  });
+}
+
+export function createTask(company, session, uid, { title, date }) {
+  const path = workspacePath(company, uid) + '/tasks/' + crypto.randomUUID();
+  return commit(session, [write(path, { title: value(title), date: value(date), status: value('Baharu') },
+    'createdAt', { exists: false })]);
+}
+
+export function advanceTask(session, record, evidence) {
+  const status = evidence ? 'Siap' : 'Diterima';
+  const fields = { status: value(status), ...(evidence && { evidence: value(evidence) }) };
+  return commit(session, [write(record.name.slice(documents.length + 1), fields, 'updatedAt',
+    { updateTime: record.updateTime }, Object.keys(fields))]);
+}
+
+export function createKpi(company, session, uid, { title, period, target, actual }) {
+  const path = workspacePath(company, uid) + '/kpis/' + crypto.randomUUID();
+  const fields = { title: value(title), period: value(period), target: integer(target), actual: integer(actual) };
+  return commit(session, [write(path, fields, 'createdAt', { exists: false })]);
+}
+
+export function updateKpi(session, record, actual) {
+  return commit(session, [write(record.name.slice(documents.length + 1), { actual: integer(actual) },
+    null, { updateTime: record.updateTime }, ['actual'])]);
+}
+
+export function publishSlip(company, session, uid, { period, grossSen, deductionsSen }) {
+  const path = workspacePath(company, uid) + '/slips/' + period;
+  return commit(session, [write(path, { period: value(period), grossSen: integer(grossSen), deductionsSen: integer(deductionsSen) },
+    'createdAt', { exists: false })]);
 }

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard Firebase UAT | DMR HR &amp; Payroll</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="uat-dashboard.css">
   <script type="module" src="firebase-access-ui.js"></script>
 </head>
 <body>
-<main class="uat">
-  <header><a href="/">DMR HR &amp; Payroll</a><span class="pill">UAT · Data simulasi</span></header>
+<main class="dashboard">
+  <header class="brand"><a href="/">DMR HR <span>&amp; Payroll</span></a><span class="pill">UAT · Data simulasi</span></header>
   <h1 id="heading">Dashboard Firebase UAT</h1>
   <form id="sign-in" method="post">
     <label>E-mel akaun ujian<input required type="email" name="email" autocomplete="username"></label>
@@ -23,47 +23,101 @@
       <button type="button" id="refresh" class="secondary">Muat semula</button>
       <button type="button" id="sign-out" class="secondary">Log keluar</button>
     </div>
-    <div id="company-summary" class="grid"></div>
+    <div id="company-summary" class="summary"></div>
     <section id="employee" hidden>
-      <h2>Kehadiran saya</h2>
-      <div class="uat-toolbar">
-        <button type="button" id="clock-in" disabled>Clock In</button>
-        <button type="button" id="clock-out" disabled>Clock Out</button>
+      <section class="attendance panel" aria-labelledby="attendance-heading">
+      <h2 id="attendance-heading">Kehadiran hari ini</h2>
+      <p id="attendance-status" class="attendance-state" aria-live="polite"></p>
+      <div class="clock-actions">
+        <button type="button" id="clock-in" class="clock-in" disabled>Clock In</button>
+        <button type="button" id="clock-out" class="clock-out" disabled>Clock Out</button>
       </div>
-      <dialog id="camera">
+      </section>
+      <nav class="shortcuts" aria-label="Tindakan pekerja">
+        <a href="#request-form" data-request="cuti">Mohon Cuti</a>
+        <a href="#request-form" data-request="ot">Mohon OT</a>
+        <a href="#staff-kpis">KPI Saya</a>
+        <a href="#staff-slips">Slip Gaji</a>
+      </nav>
+      <dialog id="camera" aria-labelledby="camera-title">
         <h2 id="camera-title">Ambil selfie</h2>
         <p id="camera-status" role="status"></p>
         <video id="camera-video" autoplay muted playsinline hidden></video>
         <img id="camera-photo" alt="Pratonton selfie" hidden>
         <div class="uat-toolbar">
           <button type="button" id="capture" disabled>Ambil selfie</button>
+          <button type="button" id="retake" class="secondary" hidden>Ambil semula</button>
           <button type="button" id="confirm-clock" disabled>Simpan rekod</button>
           <button type="button" id="cancel-clock" class="secondary">Batal</button>
         </div>
       </dialog>
-      <h3>10 sesi terkini</h3>
-      <ul id="shifts"></ul>
-      <h2>Cuti dan tuntutan saya</h2>
+      <section class="panel" id="staff-tasks"><h2>Arahan kerja</h2><ul id="task-list" class="records"></ul></section>
+      <section class="panel" id="staff-kpis"><h2>KPI saya</h2><ul id="kpi-list" class="records"></ul></section>
+      <section class="panel" id="staff-slips"><h2>Slip gaji</h2><ul id="slip-list" class="records"></ul></section>
+      <details class="panel"><summary>10 sesi kehadiran terkini</summary><ul id="shifts" class="records"></ul></details>
+      <section class="panel">
+      <h2>Permohonan saya</h2>
       <form id="request-form" method="post">
-        <label>Jenis<select name="kind"><option value="cuti">Cuti</option><option value="tuntutan">Tuntutan</option></select></label>
+        <label>Jenis<select name="kind"><option value="cuti">Cuti</option><option value="ot">Kerja lebih masa (OT)</option><option value="tuntutan">Tuntutan</option></select></label>
         <label>Tarikh mula atau tarikh tuntutan<input name="date" type="date" required></label>
         <label id="end-date">Tarikh akhir<input name="endDate" type="date" required></label>
         <label id="amount" hidden>Jumlah tuntutan (RM)<input name="amount" type="number" min="0.01" max="100000" step="0.01" disabled></label>
+        <label id="minutes" hidden>Tempoh OT (minit)<input name="minutes" type="number" min="1" max="720" step="1" disabled></label>
         <label>Butiran simulasi<input name="detail" maxlength="200" required></label>
         <button type="submit">Hantar permohonan</button>
       </form>
+      </section>
     </section>
-    <section id="management" hidden>
+    <section id="management" class="panel" hidden>
       <h2>Pekerja dan kehadiran</h2>
       <label>Pekerja simulasi<select id="staff"></select></label>
       <p id="staff-attendance"></p>
-      <h2>Cuti dan tuntutan pekerja</h2>
+      <div id="manage-workspace" hidden>
+        <div class="admin-modules">
+          <section><h3>Arahan kerja</h3>
+            <form id="task-form" method="post">
+              <label>Arahan<textarea name="title" required maxlength="200"></textarea></label>
+              <label>Tarikh akhir<input type="date" name="date" required></label>
+              <button type="submit">Tugaskan</button>
+            </form>
+            <ul id="admin-task-list" class="records"></ul>
+          </section>
+          <section><h3>KPI pekerja</h3>
+            <form id="kpi-form" method="post">
+              <label>Petunjuk prestasi<input name="title" maxlength="200" required></label>
+              <label>Sasaran<input type="number" name="target" min="1" max="1000000" required></label>
+              <label>Pencapaian semasa<input type="number" name="actual" min="0" max="1000000" required></label>
+              <label>Bulan penilaian<input type="month" name="period" required></label>
+              <button type="submit">Simpan KPI</button>
+            </form>
+            <ul id="admin-kpi-list" class="records"></ul>
+          </section>
+          <section><h3>Slip gaji simulasi</h3>
+            <form id="slip-form" method="post">
+              <label>Bulan gaji<input type="month" name="period" required></label>
+              <label>Gaji kasar (RM)<input type="number" name="gross" min="0.01" max="1000000" step="0.01" required></label>
+              <label>Potongan (RM)<input type="number" name="deductions" min="0" max="1000000" step="0.01" required></label>
+              <button type="submit">Terbitkan slip UAT</button>
+            </form>
+            <ul id="admin-slip-list" class="records"></ul>
+          </section>
+        </div>
+      </div>
     </section>
-    <section id="requests" hidden>
-      <ul id="request-list"></ul>
+    <section id="requests" class="panel" hidden>
+      <h2>Sejarah permohonan</h2>
+      <ul id="request-list" class="records"></ul>
       <button type="button" id="more-requests" class="secondary" hidden>Papar lagi</button>
     </section>
   </section>
+  <dialog id="payslip" aria-labelledby="payslip-title">
+    <h2 id="payslip-title">Slip gaji simulasi</h2>
+    <dl id="payslip-detail"></dl>
+    <div class="uat-toolbar">
+      <button type="button" id="print-slip">Cetak / Simpan PDF</button>
+      <button type="button" id="close-slip" class="secondary">Tutup</button>
+    </div>
+  </dialog>
 </main>
 </body>
 </html>

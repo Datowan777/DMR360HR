@@ -1,7 +1,8 @@
 import { hasUatOwnerRole, readCompany, signInUat } from './firebase-access.js';
 import {
-  countClockedIn, getAttendanceState, getMembership, getShift, listMembers, listRequests,
-  readAttendance, recordAttendance, reviewRequest, submitRequest
+  advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
+  listMembers, listRequests, listWorkspace, publishSlip, readAttendance, recordAttendance,
+  reviewRequest, submitRequest, updateKpi
 } from './uat-data.js';
 
 const ui = id => document.getElementById(id);
@@ -59,6 +60,7 @@ function resetCamera() {
   preview.hidden = true;
   preview.removeAttribute('src');
   ui('capture').disabled = true;
+  ui('retake').hidden = true;
   ui('confirm-clock').disabled = true;
 }
 
@@ -71,6 +73,10 @@ async function refresh() {
   const role = isOwner ? 'owner' : memberships.get(company);
   const context = { company, role, session };
   view = context;
+  document.querySelector('main').dataset.role = role;
+  ui('heading').textContent = role === 'employee' ? 'Kerja Hari Ini' : 'Pusat Kawalan Majikan';
+  ui('manage-workspace').hidden = true;
+  ui('payslip').close();
   ui('employee').hidden = true;
   ui('management').hidden = true;
   ui('requests').hidden = true;
@@ -84,6 +90,7 @@ async function refresh() {
     const record = await readCompany(company, context.session.idToken);
     if (!current(context)) return;
     if (!record.allowed) throw new Error('Akses ditolak oleh Firebase UAT.');
+    context.companyName = record.name;
     ui('company-summary').append(card('Syarikat', record.name));
     notice('Akses dibenarkan: ' + record.name);
     if (role === 'employee') await showEmployee(context);
@@ -98,7 +105,9 @@ async function showEmployee(context) {
   if (!current(context)) return;
   context.state = attendance.state;
   const inShift = context.state?.fields.clockedIn.booleanValue === true;
-  ui('company-summary').append(card('Status kehadiran', inShift ? 'Sedang bekerja' : 'Di luar syif'));
+  const last = attendance.shifts[0]?.fields;
+  const marker = last && (inShift ? last.clockInAt : last.clockOutAt);
+  ui('attendance-status').textContent = (inShift ? 'Sedang bekerja' : 'Di luar syif') + (marker ? ' · ' + labelTime(marker) : '');
   clockIn.disabled = inShift;
   clockOut.disabled = !inShift;
   ui('shifts').replaceChildren(...attendance.shifts.map(({ fields }) =>
@@ -106,7 +115,7 @@ async function showEmployee(context) {
   ));
   if (!attendance.shifts.length) ui('shifts').append(node('li', 'Tiada rekod kehadiran.'));
   ui('employee').hidden = false;
-  await showRequests(context, context.session.uid);
+  await Promise.all([showRequests(context, context.session.uid), showWorkspace(context, context.session.uid)]);
 }
 
 async function showManagement(context) {
@@ -117,6 +126,7 @@ async function showManagement(context) {
   if (!current(context)) return;
   ui('company-summary').append(card('Pekerja sedang Clock In', count));
   const staff = members.filter(record => record.fields?.active?.booleanValue && record.fields.role?.stringValue === 'employee');
+  ui('company-summary').append(card('Pekerja aktif', staff.length));
   staffPicker.replaceChildren(new Option('Pilih pekerja', ''));
   for (const record of staff) {
     const uid = record.name.split('/').at(-1);
@@ -139,10 +149,11 @@ async function showRequests(context, uid, after) {
   if (!records.length && !after) list.append(node('li', 'Tiada permohonan.'));
   for (const record of records) {
     const fields = record.fields;
-    const kind = fields.kind.stringValue === 'cuti' ? 'Cuti' : 'Tuntutan ' + money.format(Number(fields.amountSen.integerValue) / 100);
+    const kinds = { cuti: 'Cuti', ot: 'OT ' + fields.minutes?.integerValue + ' minit', tuntutan: 'Tuntutan ' + money.format(Number(fields.amountSen.integerValue) / 100) };
+    const kind = kinds[fields.kind.stringValue];
     const dates = fields.date.stringValue === fields.endDate.stringValue ? fields.date.stringValue : fields.date.stringValue + ' hingga ' + fields.endDate.stringValue;
     const item = node('li', [kind, dates, fields.detail.stringValue, fields.status.stringValue].join(' · '));
-    if (context.role === 'hr' && fields.status.stringValue === 'Menunggu') {
+    if (context.role !== 'employee' && fields.status.stringValue === 'Menunggu') {
       const actions = node('div', '');
       for (const [decision, label] of [['Diluluskan', 'Luluskan'], ['Ditolak', 'Tolak']]) {
         const button = node('button', label);
@@ -174,6 +185,9 @@ staffPicker.addEventListener('change', async () => {
   const panel = ui('staff-attendance');
   ui('requests').hidden = true;
   context.requestOperation = null;
+  ui('manage-workspace').hidden = true;
+  ui('payslip').close();
+  for (const id of ['task-form', 'kpi-form', 'slip-form']) ui(id).reset();
   if (!uid) {
     panel.textContent = 'Pilih pekerja untuk melihat sesi terkini.';
     return;
@@ -182,6 +196,7 @@ staffPicker.addEventListener('change', async () => {
   try {
     await Promise.all([
       showRequests(context, uid),
+      showWorkspace(context, uid),
       (async () => {
         const state = (await getAttendanceState(context.company, context.session, uid))?.fields;
         const shift = state ? await getShift(context.company, context.session, uid, state.shiftId.stringValue) : null;
@@ -201,7 +216,8 @@ async function openCamera(action) {
   cameraAttempt = attempt;
   ui('camera-title').textContent = action + ' dengan selfie';
   ui('camera-status').textContent = 'Benarkan kamera depan untuk mengambil selfie.';
-  dialog.showModal();
+  dialog.dataset.action = action;
+  if (!dialog.open) dialog.showModal();
   try {
     const feed = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 } } });
     if (cameraAttempt !== attempt || !dialog.open) {
@@ -223,6 +239,7 @@ async function openCamera(action) {
 
 clockIn.onclick = () => openCamera('Clock In');
 clockOut.onclick = () => openCamera('Clock Out');
+ui('retake').onclick = () => openCamera(dialog.dataset.action);
 ui('cancel-clock').onclick = () => dialog.close();
 dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
 dialog.addEventListener('close', resetCamera);
@@ -248,15 +265,18 @@ ui('capture').onclick = () => {
   stopCamera();
   ui('capture').disabled = true;
   ui('confirm-clock').disabled = false;
+  ui('retake').hidden = false;
   ui('camera-status').textContent = 'Semak selfie sebelum menyimpan rekod kehadiran.';
 };
 
 ui('confirm-clock').onclick = async () => {
   const context = view;
   if (saving || !selfie || context.role !== 'employee') return;
+  if (clockOut.disabled === (dialog.dataset.action === 'Clock Out')) return;
   saving = true;
   ui('confirm-clock').disabled = true;
   ui('cancel-clock').disabled = true;
+  ui('retake').disabled = true;
   ui('camera-status').textContent = 'Menyimpan ke Firebase UAT.';
   try {
     await recordAttendance(context.company, context.session, context.state, selfie);
@@ -268,23 +288,34 @@ ui('confirm-clock').onclick = async () => {
   } finally {
     saving = false;
     ui('cancel-clock').disabled = false;
+    ui('retake').disabled = false;
   }
 };
 
 function updateRequestFields() {
-  const claim = requestForm.elements.kind.value === 'tuntutan';
-  ui('end-date').hidden = claim;
-  requestForm.elements.endDate.disabled = claim;
-  ui('amount').hidden = !claim;
-  requestForm.elements.amount.disabled = !claim;
-  requestForm.elements.amount.required = claim;
+  const kind = requestForm.elements.kind.value;
+  for (const [container, field, show] of [
+    ['end-date', 'endDate', kind === 'cuti'],
+    ['amount', 'amount', kind === 'tuntutan'],
+    ['minutes', 'minutes', kind === 'ot']
+  ]) {
+    ui(container).hidden = !show;
+    requestForm.elements[field].disabled = !show;
+    requestForm.elements[field].required = show;
+  }
 }
 
 requestForm.elements.kind.onchange = updateRequestFields;
+document.querySelectorAll('[data-request]').forEach(link => {
+  link.onclick = () => {
+    requestForm.elements.kind.value = link.dataset.request;
+    updateRequestFields();
+  };
+});
 requestForm.onsubmit = async event => {
   event.preventDefault();
   const context = view;
-  const { kind, detail, date, endDate, amount } = Object.fromEntries(new FormData(requestForm));
+  const { kind, detail, date, endDate, amount, minutes } = Object.fromEntries(new FormData(requestForm));
   if (!detail.trim() || (kind === 'cuti' && endDate < date)) {
     notice('Masukkan butiran dan pastikan tarikh akhir pada atau selepas tarikh mula.');
     return;
@@ -293,7 +324,7 @@ requestForm.onsubmit = async event => {
   button.disabled = true;
   try {
     await submitRequest(context.company, context.session, {
-      kind, detail: detail.trim(), date, endDate: endDate || date, amountSen: amount ? Math.round(Number(amount) * 100) : 0
+      kind, detail: detail.trim(), date, endDate: endDate || date, amountSen: amount ? Math.round(Number(amount) * 100) : 0, minutes: Number(minutes)
     });
     if (current(context)) {
       requestForm.reset();
@@ -361,7 +392,161 @@ ui('sign-out').onclick = () => {
   requestForm.reset();
   updateRequestFields();
   ui('heading').textContent = 'Dashboard Firebase UAT';
+  delete document.querySelector('main').dataset.role;
+  ui('payslip').close();
+  ui('payslip-detail').replaceChildren();
+  for (const prefix of ['', 'admin-']) {
+    for (const module of ['task', 'kpi', 'slip']) ui(prefix + module + '-list').replaceChildren();
+  }
   signIn.hidden = false;
   signIn.elements.email.focus();
   notice('Log keluar.');
 };
+
+function selected(context, uid) {
+  return current(context) && (context.role === 'employee' || staffPicker.value === uid);
+}
+
+function renderSlip(context, fields, uid) {
+  const gross = Number(fields.grossSen.integerValue);
+  const deductions = Number(fields.deductionsSen.integerValue);
+  const rows = [
+    ['Syarikat', context.companyName],
+    ...(context.role === 'employee' ? [] : [['Pekerja', staffPicker.selectedOptions[0].textContent]]),
+    ['Tempoh gaji', fields.period.stringValue],
+    ['Gaji kasar', money.format(gross / 100)],
+    ['Potongan', money.format(deductions / 100)],
+    ['Gaji bersih', money.format((gross - deductions) / 100)]
+  ];
+  if (!selected(context, uid)) return;
+  ui('payslip-detail').replaceChildren(...rows.flatMap(([label, content]) => [node('dt', label), node('dd', content)]));
+  ui('payslip').showModal();
+}
+
+ui('close-slip').onclick = () => ui('payslip').close();
+ui('print-slip').onclick = () => window.print();
+
+async function workspaceAction(context, uid, button, action, success) {
+  if (!selected(context, uid)) return;
+  button.disabled = true;
+  try {
+    await action();
+    if (!selected(context, uid)) return;
+    notice(success);
+    await showWorkspace(context, uid);
+  } catch (error) {
+    if (selected(context, uid)) notice(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function workspaceButton(label, action) {
+  const button = node('button', label);
+  button.type = 'button';
+  button.onclick = () => action(button);
+  return button;
+}
+
+function recordAction(label, fieldLabel, input, action) {
+  const form = document.createElement('form');
+  const labelNode = node('label', fieldLabel);
+  const button = node('button', label);
+  labelNode.append(input);
+  input.required = true;
+  form.append(labelNode, button);
+  form.onsubmit = event => {
+    event.preventDefault();
+    action(button, input.value);
+  };
+  return form;
+}
+
+async function showWorkspace(context, uid) {
+  const names = ['task', 'kpi', 'slip'];
+  const worker = context.role === 'employee';
+  const operation = {};
+  context.workspaceOperation = operation;
+  const lists = names.map(name => ui((worker ? '' : 'admin-') + name + '-list'));
+  for (const list of lists) list.replaceChildren(node('li', 'Memuatkan rekod…'));
+  if (!worker) ui('manage-workspace').hidden = false;
+  await Promise.all(names.map(async (name, index) => {
+    const list = lists[index];
+    try {
+      const rows = await listWorkspace(context.company, context.session, uid, name + 's');
+      if (!selected(context, uid) || operation !== context.workspaceOperation) return;
+      list.replaceChildren(...rows.map(record => workspaceRow(context, uid, name, record)));
+      if (!rows.length) list.append(node('li', 'Tiada rekod lagi.'));
+    } catch (error) {
+      if (selected(context, uid) && operation === context.workspaceOperation) list.replaceChildren(node('li', error.message));
+    }
+  }));
+}
+
+function workspaceRow(context, uid, name, record) {
+  const fields = record.fields;
+  const worker = context.role === 'employee';
+  const item = node('li', '');
+  const run = (button, action, message) => workspaceAction(context, uid, button, action, message);
+  if (name === 'task') {
+    const status = fields.status.stringValue;
+    item.append(node('strong', fields.title.stringValue), node('p', fields.date.stringValue + ' · ' + status));
+    if (fields.evidence) item.append(node('p', fields.evidence.stringValue));
+    if (worker && status === 'Baharu') {
+      item.append(workspaceButton('Sahkan terima', button => run(button,
+        () => advanceTask(context.session, record), 'Arahan kerja diterima.')));
+    }
+    if (worker && status === 'Diterima') {
+      const input = document.createElement('textarea');
+      input.maxLength = 200;
+      item.append(recordAction('Hantar bukti siap', 'Catatan hasil kerja', input, (button, evidence) => {
+        if (!evidence.trim()) return notice('Masukkan catatan hasil kerja.');
+        return run(button, () => advanceTask(context.session, record, evidence.trim()), 'Hasil kerja disimpan.');
+      }));
+    }
+  } else if (name === 'kpi') {
+    const actual = Number(fields.actual.integerValue);
+    const target = Number(fields.target.integerValue);
+    item.append(node('strong', fields.title.stringValue),
+      node('p', fields.period.stringValue + ' · ' + actual + ' / ' + target + ' (' + Math.round(actual / target * 100) + '%)'));
+    if (!worker) {
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', min: '0', max: '1000000', value: String(actual) });
+      item.append(recordAction('Kemas kini pencapaian', 'Pencapaian', input, (button, next) => run(button,
+        () => updateKpi(context.session, record, Number(next)), 'Pencapaian dikemas kini.')));
+    }
+  } else {
+    item.append(workspaceButton('Buka slip ' + fields.period.stringValue,
+      () => renderSlip(context, fields, uid)));
+  }
+  return item;
+}
+
+for (const [id, submit] of Object.entries({
+  'task-form': (context, uid, data) =>
+    createTask(context.company, context.session, uid, { title: data.title.trim(), date: data.date }),
+  'kpi-form': (context, uid, data) =>
+    createKpi(context.company, context.session, uid, {
+      title: data.title.trim(), period: data.period, target: Number(data.target), actual: Number(data.actual)
+    }),
+  'slip-form': (context, uid, data) =>
+    publishSlip(context.company, context.session, uid, {
+      period: data.period, grossSen: Math.round(Number(data.gross) * 100),
+      deductionsSen: Math.round(Number(data.deductions) * 100)
+    })
+})) {
+  const form = ui(id);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const context = view;
+    const uid = staffPicker.value;
+    if (!uid || !['owner', 'hr'].includes(context?.role)) return;
+    const data = Object.fromEntries(new FormData(form));
+    if (data.title !== undefined && !data.title.trim()) return notice('Isi butiran rekod.');
+    if (id === 'slip-form' && Number(data.deductions) > Number(data.gross)) return notice('Potongan melebihi gaji kasar.');
+    return workspaceAction(context, uid, form.querySelector('button'), async () => {
+      await submit(context, uid, data);
+      if (selected(context, uid)) form.reset();
+    }, 'Rekod disimpan di Firebase UAT.');
+  };
+}
