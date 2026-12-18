@@ -37,7 +37,7 @@ Slip UAT menggunakan gaji kasar dan potongan yang diisi oleh majikan. Pekerja bo
 
 ## Firebase Production
 
-Firebase Production menggunakan projek `dmr360-hr-production` dengan peraturan dalam `firestore.production.rules`. Dalam tetapan binaan Netlify, tetapkan `DMR_HR_DEPLOY_ENV=production` dan `DMR_HR_PRODUCTION_WEB_API_KEY` pada konteks yang menyasarkan projek Production. Binaan tanpa tetapan Production kekal dalam UAT.
+Firebase Production menggunakan projek `dmr360-hr-production` dengan peraturan dalam `firestore.production.rules`. Binaan statik biasa kekal UAT. Untuk menguji binaan Production, tetapkan arahan binaan Netlify kepada `node scripts/configure-firebase.mjs` dan tetapkan `DMR_HR_DEPLOY_ENV=production` dan `DMR_HR_PRODUCTION_WEB_API_KEY` pada konteks yang menyasarkan projek Production. Jika Netlify mengesan konfigurasi web Firebase sebagai rahsia, sahkan sekatan API bagi kunci web dan gunakan pengecualian khusus untuk nilai konfigurasi tersebut. Simpan pengimbasan rahsia lain.
 
 Akaun Production perlu mengesahkan emel dan mempunyai keahlian aktif dengan peranan `owner`, `hr` atau `employee` di bawah syarikat sendiri. Fahami kelulusan keahlian di Firebase sebagai pemberian akses kepada data HR. Untuk ujian berhos, gunakan akaun simulasi dan data rekaan dalam syarikat `sherwanis-simulasi`. Slip dalam dashboard ini kekal slip simulasi.
 
