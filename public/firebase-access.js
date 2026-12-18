@@ -1,5 +1,26 @@
-const project = 'dmr360-hr-uat';
-export const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
+const environments = {
+  'dmr360-hr-uat': {
+    production: false,
+    companies: { 'meridian-uat': 'Meridian Niaga UAT', 'nusa-uat': 'Nusa Digital UAT' }
+  },
+  'dmr360-hr-production': {
+    production: true,
+    companies: {
+      'sherwanis-trading-industries': 'Sherwanis Trading & Industries Sdn. Bhd.',
+      'sherwanis-simulasi': 'Sherwanis · Data simulasi'
+    }
+  }
+};
+
+const endpoint = project => 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
+export let firestoreRoot = endpoint('dmr360-hr-uat');
+
+export function configureFirebase(projectId = 'dmr360-hr-uat') {
+  if (!Object.hasOwn(environments, projectId)) throw new Error('Projek Firebase tidak disokong.');
+  firestoreRoot = endpoint(projectId);
+  return environments[projectId];
+}
+
 const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:';
 
 function authRequest(operation, apiKey, body, request) {

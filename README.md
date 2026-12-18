@@ -35,6 +35,13 @@ Di halaman akses awan, pekerja disahkan menggunakan dashboard Kerja Hari Ini. Ow
 Slip UAT menggunakan gaji kasar dan potongan yang diisi oleh majikan. Pekerja boleh membuka slip sendiri dan menggunakan fungsi Cetak / Simpan PDF. Draf dan pengiraan payroll berkanun kekal di luar aliran slip UAT ini.
 
 
+## Firebase Production
+
+Firebase Production menggunakan projek `dmr360-hr-production` dengan peraturan dalam `firestore.production.rules`. Dalam tetapan binaan Netlify, tetapkan `DMR_HR_DEPLOY_ENV=production` dan `DMR_HR_PRODUCTION_WEB_API_KEY` pada konteks yang menyasarkan projek Production. Binaan tanpa tetapan Production kekal dalam UAT.
+
+Akaun Production perlu mengesahkan emel dan mempunyai keahlian aktif dengan peranan `owner`, `hr` atau `employee` di bawah syarikat sendiri. Fahami kelulusan keahlian di Firebase sebagai pemberian akses kepada data HR. Untuk ujian berhos, gunakan akaun simulasi dan data rekaan dalam syarikat `sherwanis-simulasi`. Slip dalam dashboard ini kekal slip simulasi.
+
+
 ## Fasa produk
 
 - UAT HR. Sediakan onboarding syarikat dan import pekerja CSV dengan pratonton, akses mengikut syarikat, peranan HR/Finance/pengurus/pekerja, dokumen pekerja, cuti, tuntutan dan kehadiran mengikut lokasi atau syif.

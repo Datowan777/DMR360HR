@@ -1,9 +1,8 @@
 import { firestoreRoot } from './firebase-access.js';
 
-const companies = ['meridian-uat', 'nusa-uat'];
-const documents = firestoreRoot.split('/v1/')[1];
+const documents = () => firestoreRoot.split('/v1/')[1];
 const companyPath = company => {
-  if (!companies.includes(company)) throw new Error('Syarikat UAT tidak sah.');
+  if (!/^[a-z0-9-]{1,60}$/.test(company)) throw new Error('ID syarikat tidak sah.');
   return 'companies/' + company;
 };
 
@@ -16,9 +15,9 @@ async function firestore(path, token, body) {
   });
   if (response.status === 404 && !body) return null;
   if (response.status === 401) throw new Error('Sesi tamat. Log masuk semula.');
-  if (response.status === 403) throw new Error('Akses ditolak oleh Firebase UAT.');
+  if (response.status === 403) throw new Error('Akses ditolak oleh Firebase.');
   if ([400, 409, 412].includes(response.status)) throw new Error('Rekod berubah atau tidak sah. Muat semula dan cuba lagi.');
-  if (!response.ok) throw new Error('Firebase UAT tidak dapat memproses rekod.');
+  if (!response.ok) throw new Error('Firebase tidak dapat memproses rekod.');
   return response.json();
 }
 
@@ -28,7 +27,7 @@ const requestsPath = (company, uid) => companyPath(company) + '/staffRequests/' 
 
 function write(path, fields, timeField, currentDocument, updateMask) {
   return {
-    update: { name: documents + '/' + path, fields },
+    update: { name: documents() + '/' + path, fields },
     ...(timeField && { updateTransforms: [{ fieldPath: timeField, setToServerValue: 'REQUEST_TIME' }] }),
     currentDocument,
     ...(updateMask && { updateMask: { fieldPaths: updateMask } })
@@ -43,7 +42,7 @@ export async function getMembership(company, session) {
     const record = await get(companyPath(company) + '/members/' + session.uid, session);
     return record?.fields?.active?.booleanValue === true ? record.fields.role?.stringValue ?? 'member' : null;
   } catch (error) {
-    if (error.message === 'Akses ditolak oleh Firebase UAT.') return null;
+    if (error.message === 'Akses ditolak oleh Firebase.') return null;
     throw error;
   }
 }
@@ -118,7 +117,7 @@ export function listRequests(company, session, uid, after) {
 }
 
 export async function reviewRequest(session, record, decision) {
-  const path = record.name.slice(documents.length + 1);
+  const path = record.name.slice(documents().length + 1);
   await commit(session, [write(path, { status: value(decision) }, 'reviewedAt',
     { updateTime: record.updateTime }, ['status'])]);
 }
@@ -145,7 +144,7 @@ export function createTask(company, session, uid, { title, date }) {
 export function advanceTask(session, record, evidence) {
   const status = evidence ? 'Siap' : 'Diterima';
   const fields = { status: value(status), ...(evidence && { evidence: value(evidence) }) };
-  return commit(session, [write(record.name.slice(documents.length + 1), fields, 'updatedAt',
+  return commit(session, [write(record.name.slice(documents().length + 1), fields, 'updatedAt',
     { updateTime: record.updateTime }, Object.keys(fields))]);
 }
 
@@ -156,7 +155,7 @@ export function createKpi(company, session, uid, { title, period, target, actual
 }
 
 export function updateKpi(session, record, actual) {
-  return commit(session, [write(record.name.slice(documents.length + 1), { actual: integer(actual) },
+  return commit(session, [write(record.name.slice(documents().length + 1), { actual: integer(actual) },
     null, { updateTime: record.updateTime }, ['actual'])]);
 }
 

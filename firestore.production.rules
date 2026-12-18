@@ -1,0 +1,201 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedAccount() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    match /companies/{companyId} {
+      function activeMember() {
+        return request.auth != null && exists(memberPath())
+          && get(memberPath()).data.get('active', false) == true;
+      }
+
+      function memberPath() {
+        return /databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid);
+      }
+
+      function productionCompany() {
+        return companyId in ['sherwanis-trading-industries', 'sherwanis-simulasi'];
+      }
+
+      function hasRole(roles) {
+        return productionCompany() && verifiedAccount() && activeMember()
+          && get(memberPath()).data.get('role', '') in roles;
+      }
+
+      function ownerOrHr() {
+        return productionCompany() && hasRole(['owner', 'hr']);
+      }
+
+      function ownAttendance(uid) {
+        return request.auth != null && request.auth.uid == uid && hasRole(['employee']);
+      }
+
+      function validSelfie(value) {
+        return value is bytes && value.size() >= 512 && value.size() <= 90000;
+      }
+
+      function statePath(uid) {
+        return /databases/$(database)/documents/companies/$(companyId)/attendance/$(uid);
+      }
+
+      function shiftPath(uid, shiftId) {
+        return /databases/$(database)/documents/companies/$(companyId)/attendance/$(uid)/shifts/$(shiftId);
+      }
+
+      allow get: if hasRole(['owner', 'hr', 'employee']);
+
+      match /members/{uid} {
+        allow get: if hasRole(['owner', 'hr', 'employee']) && request.auth.uid == uid;
+        allow list: if ownerOrHr();
+      }
+
+      match /attendance/{uid} {
+        function validState() {
+          return ownAttendance(uid)
+            && request.resource.data.keys().hasOnly(['shiftId', 'clockedIn'])
+            && request.resource.data.shiftId is string
+            && request.resource.data.shiftId.matches('^[a-f0-9-]{36}$')
+            && request.resource.data.clockedIn is bool;
+        }
+
+        function openingShift() {
+          let path = shiftPath(uid, request.resource.data.shiftId);
+          return request.resource.data.clockedIn && !exists(path)
+            && getAfter(path).data.clockInAt == request.time;
+        }
+
+        allow get: if ownAttendance(uid) || ownerOrHr();
+        allow list: if ownerOrHr();
+        allow create: if validState() && openingShift();
+        allow update: if validState() && (
+          (!resource.data.clockedIn && openingShift())
+          || (resource.data.clockedIn && !request.resource.data.clockedIn
+            && request.resource.data.shiftId == resource.data.shiftId
+            && getAfter(shiftPath(uid, resource.data.shiftId)).data.clockOutAt == request.time)
+        );
+
+        match /shifts/{shiftId} {
+          function stateMatches(clockedIn) {
+            let state = getAfter(statePath(uid)).data;
+            return state.shiftId == shiftId && state.clockedIn == clockedIn;
+          }
+
+          allow read: if ownAttendance(uid) || ownerOrHr();
+          allow create: if ownAttendance(uid) && stateMatches(true)
+            && (!exists(statePath(uid)) || get(statePath(uid)).data.clockedIn == false)
+            && request.resource.data.keys().hasOnly(['clockInAt', 'clockInSelfie'])
+            && request.resource.data.clockInAt == request.time
+            && validSelfie(request.resource.data.clockInSelfie);
+          allow update: if ownAttendance(uid) && stateMatches(false)
+            && get(statePath(uid)).data.clockedIn == true
+            && get(statePath(uid)).data.shiftId == shiftId
+            && !('clockOutAt' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clockOutAt', 'clockOutSelfie'])
+            && request.resource.data.clockOutAt == request.time
+            && validSelfie(request.resource.data.clockOutSelfie);
+        }
+      }
+
+      match /staffRequests/{uid}/entries/{entry} {
+        function own() {
+          return request.auth != null && request.auth.uid == uid && hasRole(['employee']);
+        }
+
+        allow read: if own() || ownerOrHr();
+        allow create: if own()
+          && request.resource.data.keys().hasOnly(['kind', 'detail', 'amountSen', 'date', 'endDate', 'status', 'submittedAt', 'minutes'])
+          && request.resource.data.kind in ['cuti', 'tuntutan', 'ot']
+          && request.resource.data.detail is string
+          && request.resource.data.detail.size() > 0 && request.resource.data.detail.size() <= 200
+          && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.endDate is string && request.resource.data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.endDate >= request.resource.data.date
+          && request.resource.data.amountSen is int
+          && ((request.resource.data.kind == 'ot'
+              && request.resource.data.amountSen == 0
+              && request.resource.data.get('minutes', 0) is int
+              && request.resource.data.minutes >= 1 && request.resource.data.minutes <= 720
+              && request.resource.data.date == request.resource.data.endDate)
+            || (!('minutes' in request.resource.data) && (
+              (request.resource.data.kind == 'cuti' && request.resource.data.amountSen == 0)
+            || (request.resource.data.kind == 'tuntutan' && request.resource.data.amountSen > 0
+              && request.resource.data.amountSen <= 10000000
+              && request.resource.data.date == request.resource.data.endDate))))
+          && request.resource.data.status == 'Menunggu'
+          && request.resource.data.submittedAt == request.time;
+        allow update: if ownerOrHr() && resource.data.status == 'Menunggu'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+          && request.resource.data.status in ['Diluluskan', 'Ditolak']
+          && request.resource.data.reviewedAt == request.time;
+      }
+
+      match /staffWorkspace/{uid} {
+        function employee() {
+          return ownAttendance(uid);
+        }
+
+        function managedEmployee() {
+          let path = /databases/$(database)/documents/companies/$(companyId)/members/$(uid);
+          return ownerOrHr() && exists(path) && get(path).data.get('active', false) == true
+            && get(path).data.get('role', '') == 'employee';
+        }
+
+        function validText(text) {
+          return text is string && text.size() > 0 && text.size() <= 200;
+        }
+
+        function validPeriod(period) {
+          return period is string && period.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+        }
+
+        function boundedInt(number, minimum, maximum) {
+          return number is int && number >= minimum && number <= maximum;
+        }
+
+        match /tasks/{task} {
+          allow read: if employee() || managedEmployee();
+          allow create: if managedEmployee()
+            && request.resource.data.keys().hasOnly(['title', 'date', 'status', 'createdAt'])
+            && validText(request.resource.data.title)
+            && request.resource.data.date is string
+            && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.status == 'Baharu'
+            && request.resource.data.createdAt == request.time;
+          allow update: if employee()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'evidence', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time
+            && ((resource.data.status == 'Baharu' && request.resource.data.status == 'Diterima'
+                && !('evidence' in request.resource.data))
+              || (resource.data.status == 'Diterima' && request.resource.data.status == 'Siap'
+                && validText(request.resource.data.evidence)));
+        }
+
+        match /kpis/{kpi} {
+          function validKpi() {
+            return request.resource.data.keys().hasOnly(['title', 'period', 'target', 'actual', 'createdAt'])
+              && validText(request.resource.data.title) && validPeriod(request.resource.data.period)
+              && boundedInt(request.resource.data.target, 1, 1000000)
+              && boundedInt(request.resource.data.actual, 0, 1000000);
+          }
+          allow read: if employee() || managedEmployee();
+          allow create: if managedEmployee() && validKpi() && request.resource.data.createdAt == request.time;
+          allow update: if managedEmployee() && validKpi()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actual']);
+        }
+
+        match /slips/{period} {
+          allow read: if employee() || managedEmployee();
+          allow create: if managedEmployee()
+            && request.resource.data.keys().hasOnly(['period', 'grossSen', 'deductionsSen', 'createdAt'])
+            && validPeriod(period) && period == request.resource.data.period
+            && boundedInt(request.resource.data.grossSen, 1, 100000000)
+            && boundedInt(request.resource.data.deductionsSen, 0, request.resource.data.grossSen)
+            && request.resource.data.createdAt == request.time;
+        }
+      }
+    }
+  }
+}

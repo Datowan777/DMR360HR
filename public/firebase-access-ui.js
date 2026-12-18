@@ -1,4 +1,4 @@
-import { hasUatOwnerRole, isEmailVerified, readCompany, sendVerificationEmail, signInUat } from './firebase-access.js';
+import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
   advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
   listMembers, listRequests, listWorkspace, publishSlip, readAttendance, recordAttendance,
@@ -19,7 +19,7 @@ const clockOut = ui('clock-out');
 const notice = message => { ui('notice').textContent = message; };
 const time = new Intl.DateTimeFormat('ms-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' });
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR' });
-const companies = { 'meridian-uat': 'Meridian Niaga UAT', 'nusa-uat': 'Nusa Digital UAT' };
+let environment;
 let apiKey;
 let session;
 let pendingVerification;
@@ -91,9 +91,12 @@ async function refresh() {
   try {
     const record = await readCompany(company, context.session.idToken);
     if (!current(context)) return;
-    if (!record.allowed) throw new Error('Akses ditolak oleh Firebase UAT.');
+    if (!record.allowed) throw new Error('Akses ditolak oleh Firebase.');
     context.companyName = record.name;
     ui('company-summary').append(card('Syarikat', record.name));
+    ui('environment-label').textContent = environment.production
+      ? (company === 'sherwanis-simulasi' ? 'Production · Data simulasi' : 'Production')
+      : 'UAT · Data simulasi';
     notice('Akses dibenarkan: ' + record.name);
     if (role === 'employee') await showEmployee(context);
     if (role === 'owner' || role === 'hr') await showManagement(context);
@@ -257,7 +260,7 @@ ui('capture').onclick = () => {
   let jpeg = canvas.toDataURL('image/jpeg', 0.72);
   if (jpeg.length > 120000) jpeg = canvas.toDataURL('image/jpeg', 0.45);
   if (jpeg.length > 120000 || !jpeg.startsWith('data:image/jpeg;base64,')) {
-    ui('camera-status').textContent = 'Gambar melebihi had UAT. Cuba ambil semula.';
+    ui('camera-status').textContent = 'Gambar melebihi had yang ditetapkan. Cuba ambil semula.';
     return;
   }
   selfie = jpeg.split(',')[1];
@@ -279,7 +282,7 @@ ui('confirm-clock').onclick = async () => {
   ui('confirm-clock').disabled = true;
   ui('cancel-clock').disabled = true;
   ui('retake').disabled = true;
-  ui('camera-status').textContent = 'Menyimpan ke Firebase UAT.';
+  ui('camera-status').textContent = 'Menyimpan ke Firebase.';
   try {
     await recordAttendance(context.company, context.session, context.state, selfie);
     dialog.close();
@@ -331,7 +334,7 @@ requestForm.onsubmit = async event => {
     if (current(context)) {
       requestForm.reset();
       updateRequestFields();
-      notice('Permohonan disimpan di Firebase UAT.');
+      notice('Permohonan disimpan di Firebase.');
       await showRequests(context, context.session.uid);
     }
   } catch (error) {
@@ -344,12 +347,19 @@ requestForm.onsubmit = async event => {
 try {
   const response = await fetch('/firebase-uat-config.json', { cache: 'no-store' });
   if (!response.ok) throw new Error();
-  ({ apiKey } = await response.json());
-  if (!apiKey) throw new Error();
+  const config = await response.json();
+  ({ apiKey } = config);
+  if (typeof apiKey !== 'string' || !apiKey) throw new Error();
+  environment = configureFirebase(config.projectId);
+  if (environment.production) {
+    ui('environment-label').textContent = 'Production';
+    document.title = 'Dashboard Production | DMR HR & Payroll';
+    ui('heading').textContent = 'Log masuk DMR HR Production';
+  }
   signIn.querySelector('button').disabled = false;
   notice('');
 } catch {
-  notice('Konfigurasi Firebase UAT belum tersedia.');
+  notice('Konfigurasi Firebase belum tersedia.');
 }
 
 signIn.onsubmit = async event => {
@@ -369,17 +379,18 @@ signIn.onsubmit = async event => {
       notice('Sahkan emel akaun sebelum membuka dashboard.');
       return;
     }
+    const { companies, production } = environment;
     const ids = Object.keys(companies);
     const [owner, ...roles] = await Promise.all([
-      hasUatOwnerRole(account.uid, account.idToken),
+      production ? false : hasUatOwnerRole(account.uid, account.idToken),
       ...ids.map(company => getMembership(company, account))
     ]);
-    memberships = new Map(ids.map((id, index) => [id, roles[index]]).filter(([, role]) => role));
-    if (!owner && !memberships.size) throw new Error('Akaun ini belum diberi peranan syarikat UAT.');
+    memberships = new Map(ids.map((id, index) => [id, roles[index]])
+      .filter(([, role]) => ['owner', 'hr', 'employee'].includes(role)));
+    if (!owner && !memberships.size) throw new Error('Akaun ini belum diberi peranan syarikat.');
     isOwner = owner;
     session = account;
     companyPicker.replaceChildren(...(owner ? ids : [...memberships.keys()]).map(id => new Option(companies[id], id)));
-    ui('heading').textContent = owner ? 'Dashboard Owner UAT' : 'Dashboard DMR HR UAT';
     signIn.hidden = true;
     ui('company-access').hidden = false;
     await refresh();
@@ -419,7 +430,8 @@ ui('sign-out').onclick = () => {
   staffPicker.replaceChildren();
   requestForm.reset();
   updateRequestFields();
-  ui('heading').textContent = 'Dashboard Firebase UAT';
+  ui('heading').textContent = environment.production ? 'Log masuk DMR HR Production' : 'Dashboard Firebase';
+  ui('environment-label').textContent = environment.production ? 'Production' : 'UAT · Data simulasi';
   delete document.querySelector('main').dataset.role;
   ui('payslip').close();
   ui('payslip-detail').replaceChildren();
@@ -575,6 +587,6 @@ for (const [id, submit] of Object.entries({
     return workspaceAction(context, uid, form.querySelector('button'), async () => {
       await submit(context, uid, data);
       if (selected(context, uid)) form.reset();
-    }, 'Rekod disimpan di Firebase UAT.');
+    }, 'Rekod disimpan di Firebase.');
   };
 }

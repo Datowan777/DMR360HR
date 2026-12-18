@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasUatOwnerRole, readCompany, signInUat } from '../public/firebase-access.js';
+import { configureFirebase, hasUatOwnerRole, readCompany, signInUat } from '../public/firebase-access.js';
 
 test('company read uses Firebase authentication and handles a Firestore denial', async () => {
   const allowed = await readCompany('meridian-uat', 'test-token', async (url, options) => {
@@ -30,4 +30,20 @@ test('owner role is read from the authenticated Firestore record', async () => {
   }), true);
   assert.equal(await hasUatOwnerRole('test-uid', 'test-token', async () => new Response(null, { status: 403 })), false);
   assert.equal(await hasUatOwnerRole('../other', 'test-token', () => assert.fail()), false);
+});
+
+test('production resolves Sherwanis against the production project and rejects unknown projects', async () => {
+  try {
+    const environment = configureFirebase('dmr360-hr-production');
+    assert.equal(environment.production, true);
+    assert.deepEqual(Object.keys(environment.companies), ['sherwanis-trading-industries', 'sherwanis-simulasi']);
+    const company = await readCompany('sherwanis-trading-industries', 'test-token', async url => {
+      assert.match(url, /dmr360-hr-production/);
+      return Response.json({ fields: { name: { stringValue: 'Sherwanis' } } });
+    });
+    assert.equal(company.name, 'Sherwanis');
+    assert.throws(() => configureFirebase('unknown'), /tidak disokong/);
+  } finally {
+    configureFirebase();
+  }
 });

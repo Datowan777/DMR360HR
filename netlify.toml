@@ -1,4 +1,5 @@
 [build]
+  command = "node scripts/configure-firebase.mjs"
   publish = "public"
 
 [[headers]]

@@ -9,18 +9,18 @@
 </head>
 <body>
 <main class="dashboard">
-  <header class="brand"><a href="/">DMR HR <span>&amp; Payroll</span></a><span class="pill">UAT · Data simulasi</span></header>
+  <header class="brand"><a href="/">DMR HR <span>&amp; Payroll</span></a><span class="pill" id="environment-label">UAT · Data simulasi</span></header>
   <h1 id="heading">Dashboard Firebase UAT</h1>
   <form id="sign-in" method="post">
-    <label>E-mel akaun ujian<input required type="email" name="email" autocomplete="username"></label>
-    <label>Kata laluan akaun ujian<input required type="password" name="password" autocomplete="current-password"></label>
+    <label>E-mel akaun<input required type="email" name="email" autocomplete="username"></label>
+    <label>Kata laluan<input required type="password" name="password" autocomplete="current-password"></label>
     <button type="submit" disabled>Log masuk</button>
   </form>
   <button type="button" id="send-verification" class="secondary" hidden>Hantar emel pengesahan</button>
   <p id="notice" role="status" aria-live="polite">Memuatkan konfigurasi Firebase.</p>
   <section id="company-access" hidden>
     <div class="uat-toolbar">
-      <label>Syarikat UAT<select id="company"></select></label>
+      <label>Syarikat<select id="company"></select></label>
       <button type="button" id="refresh" class="secondary">Muat semula</button>
       <button type="button" id="sign-out" class="secondary">Log keluar</button>
     </div>
@@ -64,14 +64,14 @@
         <label id="end-date">Tarikh akhir<input name="endDate" type="date" required></label>
         <label id="amount" hidden>Jumlah tuntutan (RM)<input name="amount" type="number" min="0.01" max="100000" step="0.01" disabled></label>
         <label id="minutes" hidden>Tempoh OT (minit)<input name="minutes" type="number" min="1" max="720" step="1" disabled></label>
-        <label>Butiran simulasi<input name="detail" maxlength="200" required></label>
+        <label>Butiran<input name="detail" maxlength="200" required></label>
         <button type="submit">Hantar permohonan</button>
       </form>
       </section>
     </section>
     <section id="management" class="panel" hidden>
       <h2>Pekerja dan kehadiran</h2>
-      <label>Pekerja simulasi<select id="staff"></select></label>
+      <label>Pekerja<select id="staff"></select></label>
       <p id="staff-attendance"></p>
       <div id="manage-workspace" hidden>
         <div class="admin-modules">
