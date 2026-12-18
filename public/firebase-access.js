@@ -47,6 +47,15 @@ export async function isEmailVerified(apiKey, session, request = fetch) {
   return users?.[0]?.emailVerified === true;
 }
 
+export async function sendPasswordReset(apiKey, email, request = fetch) {
+  const response = await authRequest('sendOobCode', apiKey, { requestType: 'PASSWORD_RESET', email }, request);
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  if (body?.error?.message !== 'EMAIL_NOT_FOUND') {
+    throw new Error('Tetapan semula kata laluan belum dapat diminta. Cuba sebentar lagi.');
+  }
+}
+
 export async function sendVerificationEmail(apiKey, session, request = fetch) {
   const response = await authRequest('sendOobCode', apiKey,
     { requestType: 'VERIFY_EMAIL', idToken: session.idToken }, request);

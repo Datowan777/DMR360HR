@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { configureFirebase, hasUatOwnerRole, readCompany, signInUat } from '../public/firebase-access.js';
+import { configureFirebase, hasUatOwnerRole, readCompany, sendPasswordReset, signInUat } from '../public/firebase-access.js';
 
 test('company read uses Firebase authentication and handles a Firestore denial', async () => {
   const allowed = await readCompany('meridian-uat', 'test-token', async (url, options) => {
@@ -46,4 +46,14 @@ test('production resolves Sherwanis against the production project and rejects u
   } finally {
     configureFirebase();
   }
+});
+
+test('password reset requests Firebase without disclosing whether an account exists', async () => {
+  await sendPasswordReset('test-key', 'employee@example.test', async (url, options) => {
+    assert.match(url, /accounts:sendOobCode\?key=test-key$/);
+    assert.deepEqual(JSON.parse(options.body), { requestType: 'PASSWORD_RESET', email: 'employee@example.test' });
+    return Response.json({ error: { message: 'EMAIL_NOT_FOUND' } }, { status: 400 });
+  });
+  await assert.rejects(sendPasswordReset('test-key', 'employee@example.test',
+    async () => Response.json({ error: { message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } }, { status: 429 })), /belum dapat/);
 });

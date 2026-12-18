@@ -1,6 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 
-const target = process.env.DMR_HR_DEPLOY_ENV ?? 'uat';
+const configuredTarget = process.env.DMR_HR_DEPLOY_ENV ?? 'uat';
+const isAnotherPreview = process.env.CONTEXT === 'deploy-preview' && process.env.REVIEW_ID !== '2';
+const target = isAnotherPreview ? 'uat' : configuredTarget;
 if (target !== 'uat' && target !== 'production') throw new Error('DMR_HR_DEPLOY_ENV must be uat or production.');
 
 if (target === 'production') {

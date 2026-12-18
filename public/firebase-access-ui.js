@@ -1,4 +1,4 @@
-import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendVerificationEmail, signInUat } from './firebase-access.js';
+import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
   advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
   listMembers, listRequests, listWorkspace, publishSlip, readAttendance, recordAttendance,
@@ -8,6 +8,7 @@ import {
 const ui = id => document.getElementById(id);
 const signIn = ui('sign-in');
 const verificationButton = ui('send-verification');
+const resetButton = ui('reset-password');
 const companyPicker = ui('company');
 const staffPicker = ui('staff');
 const requestForm = ui('request-form');
@@ -356,7 +357,8 @@ try {
     document.title = 'Dashboard Production | DMR HR & Payroll';
     ui('heading').textContent = 'Log masuk DMR HR Production';
   }
-  signIn.querySelector('button').disabled = false;
+  signIn.querySelector('button[type=submit]').disabled = false;
+  resetButton.disabled = false;
   notice('');
 } catch {
   notice('Konfigurasi Firebase belum tersedia.');
@@ -364,7 +366,7 @@ try {
 
 signIn.onsubmit = async event => {
   event.preventDefault();
-  const button = signIn.querySelector('button');
+  const button = signIn.querySelector('button[type=submit]');
   button.disabled = true;
   pendingVerification = undefined;
   verificationButton.hidden = true;
@@ -398,6 +400,20 @@ signIn.onsubmit = async event => {
     notice(error.message);
   } finally {
     button.disabled = false;
+  }
+};
+
+resetButton.onclick = async () => {
+  const address = signIn.elements.email;
+  if (!address.reportValidity()) return;
+  resetButton.disabled = true;
+  try {
+    await sendPasswordReset(apiKey, address.value.trim());
+    notice('Jika akaun berdaftar, pautan tetapan semula dihantar ke emel anda.');
+  } catch (error) {
+    notice(error.message);
+  } finally {
+    resetButton.disabled = false;
   }
 };
 

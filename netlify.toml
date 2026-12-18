@@ -1,6 +1,9 @@
 [build]
   publish = "public"
 
+[context.deploy-preview]
+  command = "node scripts/configure-firebase.mjs"
+
 [[headers]]
   for = "/*"
   [headers.values]
