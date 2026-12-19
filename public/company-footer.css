@@ -1,0 +1,42 @@
+.company-footer {
+  color: #d4e0ec;
+  background: #0d1d33;
+  line-height: 1.55;
+  font-size: .93rem;
+}
+.company-footer h2 { margin: 0 0 10px; font-size: 1rem; color: #98e6da; }
+.company-footer a { color: #f0f6fb; }
+.company-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.company-footer a:focus-visible { outline-color: #98e6da; }
+.company-address { display: grid; gap: 3px; font-style: normal; overflow-wrap: anywhere; }
+.company-address strong { color: #f0f6fb; }
+.company-number { color: #b9cedf; }
+.portal-company-footer {
+  max-width: 1440px;
+  margin: 25px auto 0;
+  padding: 18px clamp(16px, 3vw, 32px);
+}
+.landing-footer .footer-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(125px, .56fr) minmax(0, 1fr);
+  gap: clamp(20px, 5vw, 68px);
+  padding-block: 44px 33px;
+}
+.footer-intro p { margin-top: 14px; }
+.footer-intro .wordmark small { color: #b9cedf; }
+.footer-nav { display: grid; justify-items: start; align-content: start; gap: 5px; }
+.footer-nav h2 { margin-bottom: 1px; }
+.footer-nav a { padding-block: 2px; }
+.footer-base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  border-top: 1px solid #364c64;
+  padding-block: 16px 21px;
+}
+.footer-base a { font-size: .82rem; }
+@media (max-width: 750px) {
+  .landing-footer .footer-columns { grid-template-columns: minmax(0, 1fr); padding-block: 30px; }
+}
