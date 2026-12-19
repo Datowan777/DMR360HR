@@ -129,10 +129,17 @@ export function listMembers(company, session) {
 const integer = number => ({ integerValue: String(number) });
 const workspacePath = (company, uid) => companyPath(company) + '/staffWorkspace/' + uid;
 
-export function listWorkspace(company, session, uid, collection) {
-  return query(workspacePath(company, uid), session, collection, {
-    sort: collection === 'tasks' ? 'createdAt' : 'period'
-  });
+export async function listWorkspace(company, session, uid, collection, { includeHistory = false } = {}) {
+  const path = workspacePath(company, uid);
+  const sort = collection === 'tasks' ? 'createdAt' : 'period';
+  const limit = 30;
+  const records = [];
+  let page;
+  do {
+    page = await query(path, session, collection, { sort, limit, after: records.at(-1) });
+    records.push(...page);
+  } while (includeHistory && page.length === limit);
+  return records;
 }
 
 export function createTask(company, session, uid, { title, date }) {
