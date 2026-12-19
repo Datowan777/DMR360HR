@@ -71,6 +71,50 @@ function current(context) {
   return view === context && session === context.session;
 }
 
+const managementSections = [
+  'management-nav', 'management', 'management-attendance', 'yearly-form',
+  'management-payments', 'management-settings'
+];
+
+function clearManagementDetails(hasSelection = false) {
+  ui('approval-hint').hidden = hasSelection;
+  ui('payment-hint').hidden = hasSelection;
+  ui('payment-workspace').hidden = !hasSelection;
+  ui('yearly-result').hidden = true;
+  ui('yearly-year').onchange = null;
+  ui('yearly-totals').replaceChildren();
+  ui('yearly-notice').textContent = hasSelection ? 'Memuatkan rekod…' : 'Pilih pekerja untuk melihat ringkasan.';
+}
+
+function showYearlySummary(rows) {
+  const picker = ui('yearly-year');
+  const years = [...new Set(rows.map(({ fields }) => fields.period.stringValue.slice(0, 4)))];
+  const previous = picker.value;
+  picker.replaceChildren(...years.map(year => new Option(year, year)));
+  if (years.includes(previous)) picker.value = previous;
+  ui('yearly-result').hidden = !years.length;
+  ui('yearly-notice').textContent = years.length ? '' : 'Tiada slip gaji simulasi untuk pekerja ini.';
+  picker.onchange = () => {
+    let gross = 0;
+    let deductions = 0;
+    let count = 0;
+    for (const { fields } of rows) {
+      if (fields.period.stringValue.slice(0, 4) !== picker.value) continue;
+      gross += Number(fields.grossSen.integerValue);
+      deductions += Number(fields.deductionsSen.integerValue);
+      count += 1;
+    }
+    const totals = [
+      ['Bilangan slip', String(count)],
+      ['Gaji kasar', money.format(gross / 100)],
+      ['Potongan', money.format(deductions / 100)],
+      ['Gaji bersih', money.format((gross - deductions) / 100)]
+    ];
+    ui('yearly-totals').replaceChildren(...totals.flatMap(([label, amount]) => [node('dt', label), node('dd', amount)]));
+  };
+  if (years.length) picker.onchange();
+}
+
 async function refresh() {
   const company = companyPicker.value;
   const role = isOwner ? 'owner' : memberships.get(company);
@@ -81,7 +125,8 @@ async function refresh() {
   ui('manage-workspace').hidden = true;
   ui('payslip').close();
   ui('employee').hidden = true;
-  ui('management').hidden = true;
+  for (const id of managementSections) ui(id).hidden = true;
+  clearManagementDetails();
   ui('requests').hidden = true;
   ui('company-summary').replaceChildren();
   ui('request-list').replaceChildren();
@@ -99,7 +144,11 @@ async function refresh() {
       ? (company === 'sherwanis-simulasi' ? 'Production · Data simulasi' : 'Production')
       : 'UAT · Data simulasi';
     notice('Akses dibenarkan: ' + record.name);
-    if (role === 'employee') await showEmployee(context);
+    ui('requests-title').textContent = role === 'employee' ? 'Sejarah permohonan' : 'Kelulusan';
+    if (role === 'employee') {
+      ui('approval-hint').hidden = true;
+      await showEmployee(context);
+    }
     if (role === 'owner' || role === 'hr') await showManagement(context);
   } catch (error) {
     if (current(context)) notice(error.message);
@@ -139,7 +188,11 @@ async function showManagement(context) {
     staffPicker.append(new Option(record.fields.displayName?.stringValue || uid, uid));
   }
   ui('staff-attendance').textContent = staff.length ? 'Pilih pekerja untuk melihat sesi terkini.' : 'Tiada ahli dengan peranan pekerja.';
-  ui('management').hidden = false;
+  for (const id of managementSections) ui(id).hidden = false;
+  ui('requests').hidden = false;
+  ui('settings-company').textContent = context.companyName;
+  ui('settings-role').textContent = context.role === 'owner' ? 'Majikan' : 'HR';
+  ui('settings-subscription').hidden = !environment.production || context.role !== 'owner';
 }
 
 async function showRequests(context, uid, after) {
@@ -189,7 +242,9 @@ staffPicker.addEventListener('change', async () => {
   const context = view;
   const uid = staffPicker.value;
   const panel = ui('staff-attendance');
-  ui('requests').hidden = true;
+  ui('request-list').replaceChildren();
+  ui('more-requests').hidden = true;
+  clearManagementDetails(Boolean(uid));
   context.requestOperation = null;
   ui('manage-workspace').hidden = true;
   ui('payslip').close();
@@ -445,6 +500,7 @@ ui('sign-out').onclick = () => {
   ui('request-list').replaceChildren();
   ui('shifts').replaceChildren();
   staffPicker.replaceChildren();
+  clearManagementDetails();
   requestForm.reset();
   updateRequestFields();
   ui('heading').textContent = environment.production ? 'Log masuk DMR HR Production' : 'Dashboard Firebase';
@@ -530,12 +586,18 @@ async function showWorkspace(context, uid) {
   await Promise.all(names.map(async (name, index) => {
     const list = lists[index];
     try {
-      const rows = await listWorkspace(context.company, context.session, uid, name + 's');
+      const rows = await listWorkspace(context.company, context.session, uid, name + 's', {
+        includeHistory: !worker && name === 'slip'
+      });
       if (!selected(context, uid) || operation !== context.workspaceOperation) return;
-      list.replaceChildren(...rows.map(record => workspaceRow(context, uid, name, record)));
+      list.replaceChildren(...rows.slice(0, 30).map(record => workspaceRow(context, uid, name, record)));
       if (!rows.length) list.append(node('li', 'Tiada rekod lagi.'));
+      if (!worker && name === 'slip') showYearlySummary(rows);
     } catch (error) {
-      if (selected(context, uid) && operation === context.workspaceOperation) list.replaceChildren(node('li', error.message));
+      if (selected(context, uid) && operation === context.workspaceOperation) {
+        list.replaceChildren(node('li', error.message));
+        if (!worker && name === 'slip') ui('yearly-notice').textContent = error.message;
+      }
     }
   }));
 }
