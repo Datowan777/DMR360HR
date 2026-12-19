@@ -54,6 +54,7 @@
           <button type="button" id="cancel-clock" class="secondary">Batal</button>
         </div>
       </dialog>
+      <section class="panel" id="employee-schedule" hidden><h2>Jadual syif</h2><ul id="employee-shifts" class="records"></ul></section>
       <section class="panel" id="staff-tasks"><h2>Arahan kerja</h2><ul id="task-list" class="records"></ul></section>
       <section class="panel" id="staff-kpis"><h2>KPI saya</h2><ul id="kpi-list" class="records"></ul></section>
       <section class="panel" id="staff-slips"><h2>Slip gaji</h2><ul id="slip-list" class="records"></ul></section>
@@ -77,6 +78,7 @@
         <a href="#management">Pekerja</a>
         <a href="#requests">Kelulusan</a>
         <a href="#management-attendance">Kehadiran</a>
+        <a href="#management-schedule" id="schedule-link" hidden>Jadual syif</a>
         <a href="#yearly-form">Borang Tahunan</a>
         <a href="#management-payments">Bayaran</a>
         <a href="#management-settings">Tetapan Sistem</a>
@@ -111,6 +113,14 @@
     <section id="requests" class="panel" hidden>
       <h2 id="requests-title">Sejarah permohonan</h2>
       <p id="approval-hint" hidden>Pilih pekerja untuk menyemak permohonan cuti, OT dan tuntutan.</p>
+      <label id="approval-filter-label" hidden>Jenis permohonan
+        <select id="approval-filter">
+          <option value="">Semua jenis</option>
+          <option value="cuti">Cuti</option>
+          <option value="ot">Kerja lebih masa</option>
+          <option value="tuntutan">Tuntutan</option>
+        </select>
+      </label>
       <ul id="request-list" class="records"></ul>
       <button type="button" id="more-requests" class="secondary" hidden>Papar lagi</button>
     </section>
@@ -119,6 +129,20 @@
       <p id="staff-attendance"></p>
       <a href="#management">Tukar pekerja</a>
     </section>
+    <section id="management-schedule" class="panel" hidden>
+      <h2>Jadual syif</h2>
+      <p id="schedule-hint">Pilih pekerja untuk mengurus jadual.</p>
+      <form id="schedule-form" method="post" hidden>
+        <div class="form-row">
+          <label>Tarikh<input name="date" type="date" required></label>
+          <label>Mula<input name="start" type="time" required></label>
+          <label>Tamat<input name="end" type="time" required></label>
+        </div>
+        <label>Catatan<input name="note" maxlength="120"></label>
+        <button type="submit">Simpan syif</button>
+      </form>
+      <ul id="management-shifts" class="records"></ul>
+    </section>
     <section id="yearly-form" class="panel" hidden>
       <h2>Borang Tahunan</h2>
       <p>Ringkasan slip gaji simulasi untuk semakan dalaman.</p>
@@ -126,6 +150,16 @@
       <div id="yearly-result" hidden>
         <label>Tahun<select id="yearly-year"></select></label>
         <dl id="yearly-totals"></dl>
+        <button type="button" id="open-ea" class="secondary">Sediakan draf Borang EA</button>
+        <form id="ea-draft" hidden>
+          <p>Masukkan amaun yang telah disemak. Jumlah potongan slip tidak diagihkan secara automatik.</p>
+          <div class="form-row">
+            <label>PCB (RM)<input name="pcb" type="number" min="0" max="100000000" step="0.01" required></label>
+            <label>KWSP bahagian pekerja (RM)<input name="epf" type="number" min="0" max="100000000" step="0.01" required></label>
+            <label>PERKESO bahagian pekerja (RM)<input name="socso" type="number" min="0" max="100000000" step="0.01" required></label>
+          </div>
+          <button type="submit">Pratonton draf EA</button>
+        </form>
       </div>
       <a href="#management">Tukar pekerja</a>
     </section>
@@ -145,13 +179,66 @@
     </section>
     <section id="management-settings" class="panel" hidden>
       <h2>Tetapan Sistem</h2>
-      <dl>
-        <dt>Syarikat</dt><dd id="settings-company"></dd>
-        <dt>Peranan</dt><dd id="settings-role"></dd>
-      </dl>
-      <a id="settings-subscription" href="/platform-admin.html" hidden>Urus pakej, langganan dan bayaran di Super Admin</a>
+      <div class="settings-list">
+        <details open>
+          <summary>Syarikat</summary>
+          <dl>
+            <dt>Syarikat</dt><dd id="settings-company"></dd>
+            <dt>Peranan</dt><dd id="settings-role"></dd>
+          </dl>
+          <a href="#management">Lihat pekerja syarikat</a>
+        </details>
+        <details>
+          <summary>Perjalanan Pekerja</summary>
+          <p>Aliran kemasukan hingga penamatan pekerja belum dikonfigurasi.</p>
+          <a href="#management">Lihat profil dan tugasan pekerja</a>
+        </details>
+        <details>
+          <summary>Cuti</summary>
+          <a href="#requests" data-approval-filter="cuti">Semak permohonan cuti pekerja</a>
+        </details>
+        <details>
+          <summary>Tuntutan</summary>
+          <a href="#requests" data-approval-filter="tuntutan">Semak tuntutan pekerja</a>
+        </details>
+        <details>
+          <summary>Jabatan</summary>
+          <p>Pengurusan jabatan belum dikonfigurasi.</p>
+        </details>
+        <details>
+          <summary>Bayaran</summary>
+          <a href="#management-payments">Urus slip gaji simulasi</a>
+        </details>
+        <details>
+          <summary>Notifikasi</summary>
+          <p>Tetapan pemberitahuan belum dikonfigurasi.</p>
+        </details>
+        <details>
+          <summary>Kehadiran</summary>
+          <a href="#management-attendance">Semak rekod kehadiran</a>
+          <a id="settings-schedule" href="#management-schedule" hidden>Urus jadual syif</a>
+        </details>
+        <details>
+          <summary>Langganan</summary>
+          <a id="settings-subscription" href="/platform-admin.html" hidden>Urus pakej, invois dan langganan di Super Admin</a>
+          <p id="settings-subscription-note" hidden>Pakej dan invois diurus melalui Super Admin DMR HR.</p>
+        </details>
+        <details>
+          <summary>Borang Tahunan</summary>
+          <a href="#yearly-form">Lihat ringkasan dan draf Borang EA</a>
+        </details>
+      </div>
     </section>
   </section>
+  <dialog id="ea-preview" aria-labelledby="ea-title">
+    <h2 id="ea-title">Draf Borang EA · Simulasi</h2>
+    <p>Semak semua butiran dan pindahkan angka yang disahkan ke borang rasmi sebelum mengeluarkan penyata kepada pekerja.</p>
+    <dl id="ea-values"></dl>
+    <div class="uat-toolbar">
+      <button type="button" id="ea-print">Cetak / Simpan PDF</button>
+      <button type="button" id="ea-close" class="secondary">Tutup</button>
+    </div>
+  </dialog>
   <dialog id="payslip" aria-labelledby="payslip-title">
     <h2 id="payslip-title">Slip gaji simulasi</h2>
     <dl id="payslip-detail"></dl>

@@ -1,7 +1,8 @@
 import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
   advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
-  listMembers, listRequests, listWorkspace, publishSlip, readAttendance, recordAttendance,
+  listMembers, listRequests, listScheduledShifts, listWorkspace, publishSlip, readAttendance, recordAttendance,
+  saveScheduledShift,
   reviewRequest, submitRequest, updateKpi
 } from './uat-data.js';
 
@@ -11,6 +12,9 @@ const verificationButton = ui('send-verification');
 const resetButton = ui('reset-password');
 const companyPicker = ui('company');
 const staffPicker = ui('staff');
+const scheduleForm = ui('schedule-form');
+const eaForm = ui('ea-draft');
+const approvalFilter = ui('approval-filter');
 const requestForm = ui('request-form');
 const dialog = ui('camera');
 const video = ui('camera-video');
@@ -82,6 +86,14 @@ function clearManagementDetails(hasSelection = false) {
   ui('payment-workspace').hidden = !hasSelection;
   ui('yearly-result').hidden = true;
   ui('yearly-year').onchange = null;
+  eaForm.hidden = true;
+  eaForm.reset();
+  ui('ea-preview').close();
+  ui('ea-values').replaceChildren();
+  scheduleForm.hidden = true;
+  scheduleForm.reset();
+  ui('management-shifts').replaceChildren();
+  ui('schedule-hint').textContent = hasSelection ? 'Memuatkan jadual…' : 'Pilih pekerja untuk mengurus jadual.';
   ui('yearly-totals').replaceChildren();
   ui('yearly-notice').textContent = hasSelection ? 'Memuatkan rekod…' : 'Pilih pekerja untuk melihat ringkasan.';
 }
@@ -95,6 +107,8 @@ function showYearlySummary(rows) {
   ui('yearly-result').hidden = !years.length;
   ui('yearly-notice').textContent = years.length ? '' : 'Tiada slip gaji simulasi untuk pekerja ini.';
   picker.onchange = () => {
+    eaForm.reset();
+    eaForm.hidden = true;
     let gross = 0;
     let deductions = 0;
     let count = 0;
@@ -110,10 +124,86 @@ function showYearlySummary(rows) {
       ['Potongan', money.format(deductions / 100)],
       ['Gaji bersih', money.format((gross - deductions) / 100)]
     ];
+    eaForm.dataset.gross = String(gross);
     ui('yearly-totals').replaceChildren(...totals.flatMap(([label, amount]) => [node('dt', label), node('dd', amount)]));
   };
   if (years.length) picker.onchange();
 }
+
+ui('open-ea').onclick = () => {
+  eaForm.hidden = !eaForm.hidden;
+  if (!eaForm.hidden) eaForm.elements.pcb.focus();
+};
+
+eaForm.onsubmit = event => {
+  event.preventDefault();
+  const staff = staffPicker.selectedOptions[0]?.textContent;
+  if (!staffPicker.value || !view || !['owner', 'hr'].includes(view.role)) return;
+  const fields = [
+    ['Syarikat', view.companyName],
+    ['Pekerja', staff],
+    ['Tahun saraan', ui('yearly-year').value],
+    ['Gaji kasar daripada slip', money.format(Number(eaForm.dataset.gross) / 100)],
+    ['PCB disahkan', money.format(eaForm.elements.pcb.valueAsNumber)],
+    ['KWSP bahagian pekerja', money.format(eaForm.elements.epf.valueAsNumber)],
+    ['PERKESO bahagian pekerja', money.format(eaForm.elements.socso.valueAsNumber)]
+  ];
+  ui('ea-values').replaceChildren(...fields.flatMap(([label, value]) => [node('dt', label), node('dd', value)]));
+  ui('ea-preview').showModal();
+};
+ui('ea-print').onclick = () => window.print();
+ui('ea-close').onclick = () => ui('ea-preview').close();
+
+async function showSchedule(context, uid) {
+  const employee = context.role === 'employee';
+  const list = ui(employee ? 'employee-shifts' : 'management-shifts');
+  try {
+    const rows = await listScheduledShifts(context.company, context.session, uid);
+    if (!selected(context, uid)) return;
+    context.scheduledShifts = rows;
+    list.replaceChildren(...rows.map(row => {
+      const fields = row.fields;
+      const entry = node('li', [fields.date.stringValue, fields.start.stringValue + '–' + fields.end.stringValue, fields.note.stringValue].filter(Boolean).join(' · '));
+      if (!employee) entry.append(workspaceButton('Sunting', () => {
+        for (const key of ['date', 'start', 'end', 'note']) scheduleForm.elements[key].value = fields[key].stringValue;
+        scheduleForm.elements.start.focus();
+      }));
+      return entry;
+    }));
+    if (!rows.length) list.append(node('li', 'Tiada jadual syif.'));
+    if (employee) ui('employee-schedule').hidden = false;
+    else {
+      ui('schedule-hint').textContent = 'Tetapkan waktu syif untuk hari yang sama, mengikut waktu Malaysia.';
+      scheduleForm.hidden = false;
+    }
+  } catch (error) {
+    if (!selected(context, uid)) return;
+    if (employee) {
+      list.replaceChildren(node('li', error.message));
+      ui('employee-schedule').hidden = false;
+    } else ui('schedule-hint').textContent = error.message;
+  }
+}
+
+scheduleForm.onsubmit = async event => {
+  event.preventDefault();
+  const context = view;
+  const uid = staffPicker.value;
+  if (!uid || !['owner', 'hr'].includes(context?.role)) return;
+  const input = Object.fromEntries(new FormData(scheduleForm));
+  const previous = context.scheduledShifts?.find(row => row.fields.date.stringValue === input.date);
+  const button = scheduleForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await saveScheduledShift(context.company, context.session, uid, { ...input, previous });
+    if (selected(context, uid)) {
+      scheduleForm.reset();
+      await showSchedule(context, uid);
+    }
+  } catch (error) {
+    if (selected(context, uid)) ui('schedule-hint').textContent = error.message;
+  } finally { button.disabled = false; }
+};
 
 async function refresh() {
   const company = companyPicker.value;
@@ -125,9 +215,13 @@ async function refresh() {
   ui('manage-workspace').hidden = true;
   ui('payslip').close();
   ui('employee').hidden = true;
+  ui('employee-schedule').hidden = true;
+  ui('management-schedule').hidden = true;
   for (const id of managementSections) ui(id).hidden = true;
   clearManagementDetails();
   ui('requests').hidden = true;
+  ui('approval-filter-label').hidden = true;
+  approvalFilter.value = '';
   ui('company-summary').replaceChildren();
   ui('request-list').replaceChildren();
   ui('more-requests').hidden = true;
@@ -170,7 +264,8 @@ async function showEmployee(context) {
   ));
   if (!attendance.shifts.length) ui('shifts').append(node('li', 'Tiada rekod kehadiran.'));
   ui('employee').hidden = false;
-  await Promise.all([showRequests(context, context.session.uid), showWorkspace(context, context.session.uid)]);
+  await Promise.all([showRequests(context, context.session.uid), showWorkspace(context, context.session.uid),
+    environment.production && showSchedule(context, context.session.uid)]);
 }
 
 async function showManagement(context) {
@@ -190,9 +285,14 @@ async function showManagement(context) {
   ui('staff-attendance').textContent = staff.length ? 'Pilih pekerja untuk melihat sesi terkini.' : 'Tiada ahli dengan peranan pekerja.';
   for (const id of managementSections) ui(id).hidden = false;
   ui('requests').hidden = false;
+  ui('management-schedule').hidden = !environment.production;
+  ui('schedule-link').hidden = !environment.production;
+  ui('settings-schedule').hidden = !environment.production;
+  ui('approval-filter-label').hidden = false;
   ui('settings-company').textContent = context.companyName;
   ui('settings-role').textContent = context.role === 'owner' ? 'Majikan' : 'HR';
   ui('settings-subscription').hidden = !environment.production || context.role !== 'owner';
+  ui('settings-subscription-note').hidden = !ui('settings-subscription').hidden;
 }
 
 async function showRequests(context, uid, after) {
@@ -212,6 +312,7 @@ async function showRequests(context, uid, after) {
     const kind = kinds[fields.kind.stringValue];
     const dates = fields.date.stringValue === fields.endDate.stringValue ? fields.date.stringValue : fields.date.stringValue + ' hingga ' + fields.endDate.stringValue;
     const item = node('li', [kind, dates, fields.detail.stringValue, fields.status.stringValue].join(' · '));
+    item.dataset.kind = fields.kind.stringValue;
     if (context.role !== 'employee' && fields.status.stringValue === 'Menunggu') {
       const actions = node('div', '');
       for (const [decision, label] of [['Diluluskan', 'Luluskan'], ['Ditolak', 'Tolak']]) {
@@ -233,9 +334,31 @@ async function showRequests(context, uid, after) {
     list.append(item);
   }
   more.hidden = records.length < 30;
+  if (context.role !== 'employee') applyApprovalFilter();
   more.onclick = () => showRequests(context, uid, records.at(-1)).catch(error => {
     if (current(context)) notice(error.message);
   });
+}
+
+function applyApprovalFilter() {
+  const list = ui('request-list');
+  list.querySelector('[data-filter-empty]')?.remove();
+  const kind = approvalFilter.value;
+  const rows = [...list.querySelectorAll('[data-kind]')];
+  for (const row of rows) row.hidden = Boolean(kind && row.dataset.kind !== kind);
+  if (kind && rows.length && rows.every(row => row.hidden)) {
+    const item = node('li', 'Tiada padanan dalam rekod yang dipaparkan.');
+    item.dataset.filterEmpty = '';
+    list.append(item);
+  }
+}
+
+approvalFilter.onchange = applyApprovalFilter;
+for (const link of document.querySelectorAll('[data-approval-filter]')) {
+  link.onclick = () => {
+    approvalFilter.value = link.dataset.approvalFilter;
+    applyApprovalFilter();
+  };
 }
 
 staffPicker.addEventListener('change', async () => {
@@ -258,6 +381,7 @@ staffPicker.addEventListener('change', async () => {
     await Promise.all([
       showRequests(context, uid),
       showWorkspace(context, uid),
+      environment.production && showSchedule(context, uid),
       (async () => {
         const state = (await getAttendanceState(context.company, context.session, uid))?.fields;
         const shift = state ? await getShift(context.company, context.session, uid, state.shiftId.stringValue) : null;

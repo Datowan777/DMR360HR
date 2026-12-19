@@ -56,6 +56,15 @@
           </section>
         </div>
         <section class="panel">
+          <h2>Invois langganan</h2>
+          <p id="invoice-hint" role="status"></p>
+          <form id="invoice-form" method="post" hidden>
+            <label>Tarikh akhir bayaran<input name="due" type="date" required></label>
+            <button type="submit">Cipta invois</button>
+          </form>
+          <ul id="company-invoices" class="records"></ul>
+        </section>
+        <section class="panel">
           <div class="billing-heading">
             <h2>Sejarah bayaran</h2>
             <button type="button" id="record-company-payment" class="secondary">Tambah rekod bayaran</button>

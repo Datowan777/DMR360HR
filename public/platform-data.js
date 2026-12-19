@@ -59,11 +59,31 @@ export async function listPlatformRecords(session, collection) {
   return records;
 }
 
-export function savePlatformRecord(session, path, fields, previous) {
+function platformWrite(session, path, fields, previous) {
   const root = firestoreRoot.split('/v1/')[1];
-  return firestore(session, ':commit', { writes: [{
+  return {
     update: { name: root + '/' + path, fields: { ...fields, updatedBy: string(session.uid) } },
     updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
     currentDocument: previous ? { updateTime: previous.updateTime } : { exists: false }
-  }] });
+  };
+}
+
+export function savePlatformRecord(session, path, fields, previous) {
+  return firestore(session, ':commit', { writes: [platformWrite(session, path, fields, previous)] });
+}
+
+export function simulateInvoicePayment(session, invoice, paidOn) {
+  const companyId = invoice.fields.companyId.stringValue;
+  if (companyId !== 'sherwanis-simulasi') throw new Error('Bayaran simulasi hanya tersedia untuk Sherwanis Simulasi.');
+  const invoiceId = recordId(invoice);
+  const reference = 'INV-' + invoiceId.toUpperCase();
+  const { amountSen, dueOn, planName } = invoice.fields;
+  return firestore(session, ':commit', { writes: [
+    platformWrite(session, 'salesInvoices/' + invoiceId, {
+      companyId: string(companyId), amountSen, dueOn, planName, status: string('paid'), paidOn: string(paidOn)
+    }, invoice),
+    platformWrite(session, 'salesPayments/' + companyId + '__' + reference, {
+      companyId: string(companyId), reference: string(reference), amountSen, paidOn: string(paidOn)
+    })
+  ] });
 }

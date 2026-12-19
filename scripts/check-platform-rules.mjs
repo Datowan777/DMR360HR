@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { configureFirebase } from '../public/firebase-access.js';
-import { featureArray, integer, isPlatformAdmin, listPlatformRecords, savePlatformRecord, string, timestamp } from '../public/platform-data.js';
-import { submitRequest } from '../public/uat-data.js';
+import { featureArray, integer, isPlatformAdmin, listPlatformRecords, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
+import { listScheduledShifts, saveScheduledShift, submitRequest } from '../public/uat-data.js';
 
 const project = 'dmr360-hr-production';
 const company = 'sherwanis-simulasi';
@@ -65,7 +65,7 @@ await assert.rejects(listPlatformRecords(owner, 'companies'), /ditolak/);
 await assert.rejects(listPlatformRecords(admin, 'companies/' + company + '/members'), /ditolak/);
 
 const plan = { name: string('Bulanan'), priceSen: integer(9900), cycle: string('monthly'),
-  features: featureArray(['leave']), status: string('active') };
+  features: featureArray(['leave', 'attendance']), status: string('active') };
 await assert.rejects(savePlatformRecord(owner, 'salesPlans/starter', plan), /ditolak/);
 await assert.rejects(savePlatformRecord(admin, 'salesPlans/starter', { ...plan, features: featureArray(['invalid']) }), /ditolak/);
 await savePlatformRecord(admin, 'salesPlans/starter', plan);
@@ -79,6 +79,33 @@ await savePlatformRecord(admin, 'salesSubscriptions/' + company, subscription);
 const leave = { kind: 'cuti', date: '2026-12-19', endDate: '2026-12-19', detail: 'SIM', amountSen: 0 };
 await submitRequest(company, worker, leave);
 await assert.rejects(submitRequest(company, worker, { ...leave, kind: 'ot', minutes: 30 }), /ditolak/);
+const shift = { date: '2026-12-19', start: '09:00', end: '17:00', note: 'Simulasi' };
+await assert.rejects(saveScheduledShift(company, worker, worker.uid, shift), /ditolak/);
+assert.throws(() => saveScheduledShift(company, owner, worker.uid, { ...shift, start: '18:00' }), /selepas/);
+await saveScheduledShift(company, owner, worker.uid, shift);
+const [savedShift] = await listScheduledShifts(company, worker, worker.uid);
+assert.equal(savedShift.fields.start.stringValue, '09:00');
+await assert.rejects(saveScheduledShift(company, owner, worker.uid, shift));
+await saveScheduledShift(company, owner, worker.uid, { ...shift, end: '18:00', previous: savedShift });
+assert.equal((await listScheduledShifts(company, worker, worker.uid))[0].fields.end.stringValue, '18:00');
+
+const invoiceId = randomUUID().toUpperCase();
+const invoice = {
+  companyId: string(company), amountSen: integer(9900), planName: string('Bulanan'),
+  dueOn: string('2026-12-31'), status: string('unpaid')
+};
+await assert.rejects(savePlatformRecord(worker, 'salesInvoices/' + invoiceId, invoice), /ditolak/);
+await assert.rejects(savePlatformRecord(admin, 'salesInvoices/' + invoiceId, { ...invoice, amountSen: integer(1) }), /ditolak/);
+await savePlatformRecord(admin, 'salesInvoices/' + invoiceId, invoice);
+const [unpaid] = await listPlatformRecords(admin, 'salesInvoices');
+const simulatedOn = '2026-12-19';
+await assert.rejects(savePlatformRecord(admin, 'salesInvoices/' + invoiceId,
+  { ...invoice, status: string('paid'), paidOn: string(simulatedOn) }, unpaid), /ditolak/);
+await simulateInvoicePayment(admin, unpaid, simulatedOn);
+assert.equal((await listPlatformRecords(admin, 'salesInvoices'))[0].fields.status.stringValue, 'paid');
+assert.equal((await listPlatformRecords(admin, 'salesPayments'))[0].fields.reference.stringValue, 'INV-' + invoiceId);
+await assert.rejects(simulateInvoicePayment(admin, unpaid, simulatedOn));
+
 const [savedPlan] = await listPlatformRecords(admin, 'salesPlans');
 await savePlatformRecord(admin, 'salesPlans/starter', { ...plan, status: string('archived') }, savedPlan);
 const [savedSubscription] = await listPlatformRecords(admin, 'salesSubscriptions');
@@ -90,7 +117,8 @@ const payment = { companyId: string(company), reference: string('SIM-PAY'), amou
 const path = 'salesPayments/' + company + '__SIM-PAY';
 await assert.rejects(savePlatformRecord(worker, path, payment), /ditolak/);
 await savePlatformRecord(admin, path, payment);
-const [savedPayment] = await listPlatformRecords(admin, 'salesPayments');
+const savedPayment = (await listPlatformRecords(admin, 'salesPayments')).find(row => row.fields.reference.stringValue === 'SIM-PAY');
 await assert.rejects(savePlatformRecord(admin, path, payment));
 await assert.rejects(savePlatformRecord(admin, path, { ...payment, amountSen: integer(1) }, savedPayment), /ditolak/);
 console.log('PASS: verified Super Admin, company directory, versioned plan terms, feature access, suspension, unique payment, and role isolation.');
+console.log('PASS: jadual syif, kawalan peranan, invois, transaksi atomik bayaran simulasi dan sekatan bayaran berganda.');

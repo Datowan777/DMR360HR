@@ -89,3 +89,48 @@ dd { margin: 0; }
 #payment-workspace form, #yearly-year { max-width: 420px; }
 #payment-workspace { margin-bottom: 12px; }
 #management-settings dd { overflow-wrap: anywhere; }
+
+.dashboard:is([data-role="owner"], [data-role="hr"]) {
+  --management-ink: #123a2c;
+  --management-border: #d6e4dc;
+}
+.dashboard:is([data-role="owner"], [data-role="hr"]) .panel {
+  padding: clamp(16px, 3vw, 26px);
+  border-color: var(--management-border);
+}
+.dashboard:is([data-role="owner"], [data-role="hr"]) #management-nav {
+  background: #123a2c;
+  color: #f2fbf6;
+  border-color: #123a2c;
+}
+.management-links a {
+  background: #e1f2e8;
+  color: #123a2c;
+  outline-offset: 2px;
+}
+.management-links a:focus-visible { outline-color: #b9ebce; }
+.settings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.settings-list details {
+  border: 1px solid var(--management-border);
+  border-radius: 10px;
+  padding: 0 14px;
+  background: #f8fbf9;
+}
+.settings-list summary { padding-block: 12px; }
+.settings-list dl, .settings-list p { margin-top: 0; }
+.settings-list a { display: block; color: #16523a; margin-bottom: 12px; }
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+}
+#schedule-form, #ea-draft { max-width: 700px; margin-block: 12px; }
+@media print {
+  .dashboard > #ea-preview[open] { display: block !important; position: static; width: 100%; max-width: none; border: 0; margin: 0; }
+  #ea-preview::backdrop, #ea-preview .uat-toolbar { display: none; }
+}

@@ -73,6 +73,37 @@ service cloud.firestore {
         && request.resource.data.paidOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    match /salesInvoices/{invoiceId} {
+      function subscription() {
+        return get(/databases/$(database)/documents/salesSubscriptions/$(request.resource.data.companyId)).data;
+      }
+
+      function paymentMatches() {
+        let paymentId = 'sherwanis-simulasi__INV-' + invoiceId;
+        let path = /databases/$(database)/documents/salesPayments/$(paymentId);
+        return !exists(path) && existsAfter(path)
+          && getAfter(path).data.amountSen == resource.data.amountSen
+          && getAfter(path).data.paidOn == request.resource.data.paidOn;
+      }
+
+      allow read: if platformAdmin();
+      allow create: if validUpdate(['companyId', 'amountSen', 'planName', 'dueOn', 'status', 'updatedAt', 'updatedBy'])
+        && invoiceId.matches('^[0-9A-F-]{36}$')
+        && companyExists(request.resource.data.companyId)
+        && validSen(request.resource.data.amountSen, 1)
+        && request.resource.data.amountSen == subscription().priceSen
+        && request.resource.data.planName == subscription().planName
+        && request.resource.data.dueOn is string
+        && request.resource.data.dueOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.status == 'unpaid';
+
+      allow update: if validUpdate(['companyId', 'amountSen', 'planName', 'dueOn', 'status', 'paidOn', 'updatedAt', 'updatedBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidOn', 'updatedAt', 'updatedBy'])
+        && resource.data.companyId == 'sherwanis-simulasi'
+        && resource.data.status == 'unpaid' && request.resource.data.status == 'paid'
+        && paymentMatches();
+    }
+
     match /companies/{companyId} {
       function activeMember() {
         return request.auth != null && exists(memberPath())
@@ -233,6 +264,22 @@ service cloud.firestore {
 
         function boundedInt(number, minimum, maximum) {
           return number is int && number >= minimum && number <= maximum;
+        }
+
+        match /schedules/{day} {
+          function validTime(time) {
+            return time is string && time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+          }
+
+          allow read: if employee() || managedEmployee();
+          allow create, update: if managedEmployee() && featureEnabled('attendance')
+            && request.resource.data.keys().hasOnly(['date', 'start', 'end', 'note', 'updatedAt'])
+            && day.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+            && request.resource.data.date == day
+            && validTime(request.resource.data.start) && validTime(request.resource.data.end)
+            && request.resource.data.start < request.resource.data.end
+            && request.resource.data.note is string && request.resource.data.note.size() <= 120
+            && request.resource.data.updatedAt == request.time;
         }
 
         match /tasks/{task} {

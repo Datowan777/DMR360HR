@@ -1,7 +1,7 @@
 import { configureFirebase, isEmailVerified, signInUat } from './firebase-access.js';
 import {
   featureArray, features, integer, isPlatformAdmin, listPlatformRecords,
-  moneyInSen, recordId, savePlatformRecord, string, timestamp
+  moneyInSen, recordId, savePlatformRecord, simulateInvoicePayment, string, timestamp
 } from './platform-data.js';
 
 const ui = id => document.getElementById(id);
@@ -10,6 +10,7 @@ const workspace = ui('admin-console');
 const planForm = ui('plan-form');
 const subscriptionForm = ui('subscription-form');
 const paymentForm = ui('payment-form');
+const invoiceForm = ui('invoice-form');
 const notice = message => { ui('admin-notice').textContent = message; };
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR' });
 const formatSen = sen => money.format(Number(sen) / 100);
@@ -102,6 +103,7 @@ function renderOverview() {
     return item;
   }));
 
+  renderInvoices(company, subscription);
   const payments = data.payments.map(row => row.fields).filter(row => row.companyId.stringValue === company)
     .sort((left, right) => right.paidOn.stringValue.localeCompare(left.paidOn.stringValue));
   const total = payments.reduce((sum, row) => sum + Number(row.amountSen.integerValue), 0);
@@ -119,12 +121,66 @@ function renderOverview() {
   }));
 }
 
+function renderInvoices(company, subscription) {
+  const available = Boolean(data.invoices) && Number(subscription?.priceSen.integerValue) > 0;
+  invoiceForm.hidden = !available;
+  const hint = ui('invoice-hint');
+  ui('company-invoices').replaceChildren();
+  if (!data.invoices) {
+    hint.textContent = 'Akses invois Firebase belum tersedia.';
+    return;
+  }
+  hint.textContent = available ? '' : 'Pilih langganan berbayar sebelum mencipta invois.';
+  const invoices = data.invoices.filter(row => row.fields.companyId.stringValue === company)
+    .sort((a, b) => b.fields.dueOn.stringValue.localeCompare(a.fields.dueOn.stringValue));
+  ui('company-invoices').replaceChildren(...invoices.map(row => {
+    const f = row.fields;
+    const paid = f.status.stringValue === 'paid';
+    const column = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = [
+      'INV-' + recordId(row), f.planName.stringValue, formatSen(f.amountSen.integerValue),
+      'Tarikh akhir ' + f.dueOn.stringValue, paid ? 'Dibayar (simulasi)' : 'Belum dibayar'
+    ].join(' · ');
+    column.append(label);
+    if (!paid) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.textContent = 'Bayar Sekarang (simulasi)';
+      if (company === 'sherwanis-simulasi') {
+        action.onclick = async () => {
+          const account = session;
+          action.disabled = true;
+          try {
+            const paidOn = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+            await simulateInvoicePayment(account, row, paidOn);
+            await refresh(account);
+            if (account === session) notice('Bayaran simulasi direkodkan.');
+          } catch (error) {
+            if (account === session) notice(error.message);
+          } finally { action.disabled = false; }
+        };
+        column.append(action);
+      } else {
+        const offline = document.createElement('p');
+        offline.textContent = 'Saluran bayaran dalam talian belum disambungkan.';
+        column.append(offline);
+      }
+    }
+    return column;
+  }));
+  if (!invoices.length) list('company-invoices', []);
+}
+
 async function refresh(account) {
-  const [companies, plans, subscriptions, payments] = await Promise.all(
-    ['companies', 'salesPlans', 'salesSubscriptions', 'salesPayments'].map(name => listPlatformRecords(account, name))
+  const [companies, plans, subscriptions, payments, invoices] = await Promise.all(
+    ['companies', 'salesPlans', 'salesSubscriptions', 'salesPayments', 'salesInvoices'].map(name => {
+      const records = listPlatformRecords(account, name);
+      return name === 'salesInvoices' ? records.catch(() => null) : records;
+    })
   );
   if (account !== session) return;
-  data = { plans, subscriptions, payments };
+  data = { plans, subscriptions, payments, invoices };
   const companyNames = new Map(companies.map(row => [recordId(row), row.fields.name?.stringValue ?? recordId(row)]));
   setOptions(companyFilter, [...companyNames], 'Pilih syarikat');
   if (!companyFilter.value && companies.length === 1) companyFilter.value = recordId(companies[0]);
@@ -197,6 +253,17 @@ function handleSubmit(form, save) {
     }
   };
 }
+
+handleSubmit(invoiceForm, async (account, input) => {
+  const companyId = companyFilter.value;
+  const subscription = data.subscriptions.find(row => recordId(row) === companyId)?.fields;
+  if (!(Number(subscription?.priceSen.integerValue) > 0)) throw new Error('Pilih langganan berbayar.');
+  await savePlatformRecord(account, 'salesInvoices/' + crypto.randomUUID().toUpperCase(), {
+    companyId: string(companyId), amountSen: subscription.priceSen, planName: subscription.planName,
+    dueOn: string(input.get('due')), status: string('unpaid')
+  });
+  if (account === session) invoiceForm.reset();
+});
 
 handleSubmit(planForm, (account, input) => {
   const previous = data.plans.find(row => recordId(row) === input.get('existing'));

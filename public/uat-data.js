@@ -142,6 +142,17 @@ export async function listWorkspace(company, session, uid, collection, { include
   return records;
 }
 
+export function listScheduledShifts(company, session, uid) {
+  return query(workspacePath(company, uid), session, 'schedules', { sort: 'date' });
+}
+
+export function saveScheduledShift(company, session, uid, { date, start, end, note, previous }) {
+  if (start >= end) throw new Error('Waktu tamat mesti selepas waktu mula pada hari yang sama.');
+  const path = workspacePath(company, uid) + '/schedules/' + date;
+  return commit(session, [write(path, { date: value(date), start: value(start), end: value(end), note: value(note) },
+    'updatedAt', previous ? { updateTime: previous.updateTime } : { exists: false })]);
+}
+
 export function createTask(company, session, uid, { title, date }) {
   const path = workspacePath(company, uid) + '/tasks/' + crypto.randomUUID();
   return commit(session, [write(path, { title: value(title), date: value(date), status: value('Baharu') },
