@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { configureFirebase } from '../public/firebase-access.js';
+import { featureArray, integer, isPlatformAdmin, listPlatformRecords, provisionCompany, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
+import { getMembership, listMembers, listScheduledShifts, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
+
+const project = 'dmr360-hr-production';
+const company = 'sherwanis-simulasi';
+const fsHost = process.env.FIRESTORE_EMULATOR_HOST;
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!/^127\.0\.0\.1:\d+$/.test(fsHost ?? '') || !/^127\.0\.0\.1:\d+$/.test(authHost ?? '')) {
+  throw new Error('Run against the local Firebase emulators only.');
+}
+const request = globalThis.fetch;
+const idApi = 'http://' + authHost + '/identitytoolkit.googleapis.com/v1/';
+const firestore = 'http://' + fsHost + '/v1/projects/' + project + '/databases/(default)/documents/';
+const bool = booleanValue => ({ booleanValue });
+const password = 'Simulation-' + randomUUID();
+const tag = randomUUID();
+
+async function fetchJson(url, method, body, bearer) {
+  const response = await request(url, {
+    method,
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(bearer && { Authorization: 'Bearer ' + bearer }) }
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
+}
+
+function seed(path, fields) {
+  return fetchJson(firestore + path, 'PATCH', { fields }, 'owner');
+}
+
+async function account(label, verified) {
+  const email = label + '-' + tag + '@example.test';
+  const options = { email, password, returnSecureToken: true };
+  const created = await fetchJson(idApi + 'accounts:signUp?key=emulator', 'POST', options);
+  if (verified) await fetchJson(idApi + 'projects/' + project + '/accounts:update', 'POST',
+    { localId: created.localId, emailVerified: true }, 'owner');
+  const result = await fetchJson(idApi + 'accounts:signInWithPassword?key=emulator', 'POST', options);
+  return { uid: result.localId, idToken: result.idToken };
+}
+
+configureFirebase(project);
+globalThis.fetch = (url, options) => {
+  if (!url.startsWith('https://firestore.googleapis.com/')) throw new Error('Unexpected destination.');
+  return request(url.replace('https://firestore.googleapis.com', 'http://' + fsHost), options);
+};
+const [admin, owner, worker, unverified] = await Promise.all([
+  account('administrator', true), account('owner', true), account('worker', true), account('unverified', false)
+]);
+await Promise.all([
+  seed('companies/' + company, { name: string('Syarikat simulasi') }),
+  seed('platformAdmins/' + admin.uid, { active: bool(true) }),
+  seed('platformAdmins/' + unverified.uid, { active: bool(true) }),
+  seed('companies/' + company + '/members/' + owner.uid, { active: bool(true), role: string('owner') }),
+  seed('companies/' + company + '/members/' + worker.uid, { active: bool(true), role: string('employee') })
+]);
+assert.equal(await isPlatformAdmin(admin), true);
+assert.equal(await isPlatformAdmin(owner), false);
+await assert.rejects(isPlatformAdmin(unverified), /ditolak/);
+assert.equal((await listPlatformRecords(admin, 'companies')).length, 1);
+await assert.rejects(listPlatformRecords(owner, 'companies'), /ditolak/);
+await assert.rejects(listPlatformRecords(admin, 'companies/' + company + '/members'), /ditolak/);
+
+const plan = { name: string('Bulanan'), priceSen: integer(9900), cycle: string('monthly'),
+  features: featureArray(['leave', 'attendance']), status: string('active') };
+await assert.rejects(savePlatformRecord(owner, 'salesPlans/starter', plan), /ditolak/);
+await assert.rejects(savePlatformRecord(admin, 'salesPlans/starter', { ...plan, features: featureArray(['invalid']) }), /ditolak/);
+await savePlatformRecord(admin, 'salesPlans/starter', plan);
+const { name, status, ...terms } = plan;
+const subscription = { ...terms, planId: string('starter'), planName: name, status,
+  endAt: timestamp('2099-01-01T00:00:00Z') };
+await assert.rejects(savePlatformRecord(admin, 'salesSubscriptions/' + company,
+  { ...subscription, priceSen: integer(1) }), /ditolak/);
+await savePlatformRecord(admin, 'salesSubscriptions/' + company, subscription);
+
+const leave = { kind: 'cuti', date: '2026-12-19', endDate: '2026-12-19', detail: 'SIM', amountSen: 0 };
+await submitRequest(company, worker, leave);
+await assert.rejects(submitRequest(company, worker, { ...leave, kind: 'ot', minutes: 30 }), /ditolak/);
+const shift = { date: '2026-12-19', start: '09:00', end: '17:00', note: 'Simulasi' };
+await assert.rejects(saveScheduledShift(company, worker, worker.uid, shift), /ditolak/);
+assert.throws(() => saveScheduledShift(company, owner, worker.uid, { ...shift, start: '18:00' }), /selepas/);
+await saveScheduledShift(company, owner, worker.uid, shift);
+const [savedShift] = await listScheduledShifts(company, worker, worker.uid);
+assert.equal(savedShift.fields.start.stringValue, '09:00');
+await assert.rejects(saveScheduledShift(company, owner, worker.uid, shift));
+await saveScheduledShift(company, owner, worker.uid, { ...shift, end: '18:00', previous: savedShift });
+assert.equal((await listScheduledShifts(company, worker, worker.uid))[0].fields.end.stringValue, '18:00');
+
+const invoiceId = randomUUID().toUpperCase();
+const invoice = {
+  companyId: string(company), amountSen: integer(9900), planName: string('Bulanan'),
+  dueOn: string('2026-12-31'), status: string('unpaid')
+};
+await assert.rejects(savePlatformRecord(worker, 'salesInvoices/' + invoiceId, invoice), /ditolak/);
+await assert.rejects(savePlatformRecord(admin, 'salesInvoices/' + invoiceId, { ...invoice, amountSen: integer(1) }), /ditolak/);
+await savePlatformRecord(admin, 'salesInvoices/' + invoiceId, invoice);
+const [unpaid] = await listPlatformRecords(admin, 'salesInvoices');
+const simulatedOn = '2026-12-19';
+await assert.rejects(savePlatformRecord(admin, 'salesInvoices/' + invoiceId,
+  { ...invoice, status: string('paid'), paidOn: string(simulatedOn) }, unpaid), /ditolak/);
+await simulateInvoicePayment(admin, unpaid, simulatedOn);
+assert.equal((await listPlatformRecords(admin, 'salesInvoices'))[0].fields.status.stringValue, 'paid');
+assert.equal((await listPlatformRecords(admin, 'salesPayments'))[0].fields.reference.stringValue, 'INV-' + invoiceId);
+await assert.rejects(simulateInvoicePayment(admin, unpaid, simulatedOn));
+
+const [savedPlan] = await listPlatformRecords(admin, 'salesPlans');
+await savePlatformRecord(admin, 'salesPlans/starter', { ...plan, status: string('archived') }, savedPlan);
+const [savedSubscription] = await listPlatformRecords(admin, 'salesSubscriptions');
+await savePlatformRecord(admin, 'salesSubscriptions/' + company,
+  { ...subscription, status: string('suspended') }, savedSubscription);
+await assert.rejects(submitRequest(company, worker, leave), /ditolak/);
+
+const payment = { companyId: string(company), reference: string('SIM-PAY'), amountSen: integer(9900), paidOn: string('2026-12-19') };
+const path = 'salesPayments/' + company + '__SIM-PAY';
+await assert.rejects(savePlatformRecord(worker, path, payment), /ditolak/);
+await savePlatformRecord(admin, path, payment);
+const savedPayment = (await listPlatformRecords(admin, 'salesPayments')).find(row => row.fields.reference.stringValue === 'SIM-PAY');
+await assert.rejects(savePlatformRecord(admin, path, payment));
+await assert.rejects(savePlatformRecord(admin, path, { ...payment, amountSen: integer(1) }, savedPayment), /ditolak/);
+console.log('PASS: verified Super Admin, company directory, versioned plan terms, feature access, suspension, unique payment, and role isolation.');
+console.log('PASS: jadual syif, kawalan peranan, invois, transaksi atomik bayaran simulasi dan sekatan bayaran berganda.');
+
+const [customerOwner, customerEmployee] = await Promise.all([account('customer-owner', true), account('customer-worker', true)]);
+const customer = 'pelanggan-' + randomUUID().slice(0, 8);
+const companyInput = { id: customer, name: 'Pelanggan Simulasi', ownerUid: customerOwner.uid, ownerName: 'Admin Pelanggan' };
+await assert.rejects(provisionCompany(owner, companyInput), /ditolak/);
+await provisionCompany(admin, companyInput);
+await assert.rejects(provisionCompany(admin, companyInput));
+assert.equal(await getMembership(customer, customerOwner), null);
+
+await savePlatformRecord(admin, 'salesPlans/customer', { ...plan, name: string('Pelanggan') });
+await savePlatformRecord(admin, 'salesSubscriptions/' + customer, {
+  ...subscription, planId: string('customer'), planName: string('Pelanggan')
+});
+assert.equal(await getMembership(customer, customerOwner), 'owner');
+await assert.rejects(listMembers(customer, owner), /ditolak/);
+
+const employee = { displayName: 'Pekerja Ujian', staffNumber: 'A101', jobTitle: 'Eksekutif', department: 'Operasi', active: true };
+await assert.rejects(saveEmployeeProfile(customer, worker, customerEmployee.uid, employee), /ditolak/);
+await assert.rejects(saveEmployeeProfile(customer, customerOwner, customerOwner.uid, employee));
+await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, employee);
+assert.equal(await getMembership(customer, customerEmployee), 'employee');
+assert.equal(await getMembership(company, customerEmployee), null);
+await assert.rejects(listMembers(customer, customerEmployee), /ditolak/);
+await assert.rejects(listMembers(customer, admin), /ditolak/);
+const workerRecord = (await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid));
+await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, { ...employee, active: false }, workerRecord);
+assert.equal(await getMembership(customer, customerEmployee), null);
+console.log('PASS: company onboarding, subscription gate, employee directory and tenant isolation.');

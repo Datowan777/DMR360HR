@@ -1,0 +1,22 @@
+.install-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-block: 10px 16px; }
+.install-actions > button { min-height: 44px; }
+.install-help {
+  width: min(480px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #b6c8d8;
+  border-radius: 13px;
+  background: #fff;
+  color: #142948;
+}
+.install-help::backdrop { background: #102642aa; }
+.install-help h2 { margin: 0 0 12px; }
+.install-help p { margin-block: 10px; line-height: 1.55; }
+.install-help form { margin-top: 15px; }
+.install-help button { min-height: 44px; cursor: pointer; }
+@media (display-mode: standalone) {
+  [data-install-app] { display: none !important; }
+}
+.hero button[data-install-app] { background: transparent; cursor: pointer; }
+.hero button[data-install-app]:hover { background: #ffffff14; }

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super Admin | DMR HR &amp; Payroll</title>
+  <link rel="stylesheet" href="uat-dashboard.css">
+  <link rel="stylesheet" href="platform-admin.css">
+  <script type="module" src="platform-admin.js"></script>
+  <link rel="stylesheet" href="/company-footer.css">
+</head>
+<body>
+<main class="dashboard platform">
+  <header class="brand corporate-header">
+    <a href="/akses-awan.html" class="corporate-brand"><span class="corporate-mark" aria-hidden="true">D</span><span><strong>DMR OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+    <span class="pill">Super Admin</span>
+  </header>
+  <h1>Pusat Kawalan DMR HR</h1>
+  <form id="admin-login" class="panel" method="post">
+    <label>Emel<input type="email" name="email" required autocomplete="username"></label>
+    <label>Kata laluan<input type="password" name="password" required autocomplete="current-password"></label>
+    <button disabled>Log masuk Super Admin</button>
+  </form>
+  <p id="admin-notice" role="status" aria-live="polite"></p>
+  <section id="admin-console" hidden>
+    <div class="platform-toolbar">
+      <nav aria-label="Bahagian Super Admin">
+        <button type="button" data-admin-view="overview" aria-pressed="true">Ringkasan</button>
+        <button type="button" data-admin-view="companies" aria-pressed="false">Syarikat</button>
+        <button type="button" data-admin-view="subscriptions" aria-pressed="false">Langganan</button>
+        <button type="button" data-admin-view="plans" aria-pressed="false">Pakej dan ciri</button>
+        <button type="button" data-admin-view="payments" aria-pressed="false">Bayaran</button>
+      </nav>
+      <div class="uat-toolbar">
+        <button type="button" id="admin-refresh" class="secondary">Muat semula</button>
+        <button type="button" id="admin-logout" class="secondary">Log keluar</button>
+      </div>
+    </div>
+    <section id="admin-overview" aria-label="Ringkasan langganan">
+      <label class="company-filter">Syarikat<select id="overview-company"></select></label>
+      <div id="overview-company-details" hidden>
+        <p id="subscription-warning" class="subscription-warning" hidden></p>
+        <div class="billing-overview">
+          <section class="panel">
+            <div class="billing-heading">
+              <h2>Butiran langganan</h2>
+              <span class="pill" id="overview-status"></span>
+            </div>
+            <dl class="billing-details">
+              <dt>Pakej</dt><dd id="overview-plan"></dd>
+              <dt>Harga setiap kitaran</dt><dd id="overview-price"></dd>
+              <dt>Kitaran bil</dt><dd id="overview-cycle"></dd>
+              <dt>Tarikh tamat</dt><dd id="overview-end"></dd>
+              <dt>Jumlah bayaran direkod</dt><dd id="overview-total"></dd>
+            </dl>
+            <button type="button" id="edit-company-subscription" class="secondary">Urus langganan</button>
+          </section>
+          <section class="panel">
+            <h2>Akses ciri</h2>
+            <ul id="overview-features" class="records access-list"></ul>
+          </section>
+        </div>
+        <section class="panel">
+          <h2>Invois langganan</h2>
+          <p id="invoice-hint" role="status"></p>
+          <form id="invoice-form" method="post" hidden>
+            <label>Tarikh akhir bayaran<input name="due" type="date" required></label>
+            <button type="submit">Cipta invois</button>
+          </form>
+          <ul id="company-invoices" class="records"></ul>
+        </section>
+        <section class="panel">
+          <div class="billing-heading">
+            <h2>Sejarah bayaran</h2>
+            <button type="button" id="record-company-payment" class="secondary">Tambah rekod bayaran</button>
+          </div>
+          <p id="overview-no-payments" hidden>Belum ada rekod bayaran untuk syarikat ini.</p>
+          <div id="overview-payment-table" class="billing-table" role="region" aria-label="Jadual sejarah bayaran" tabindex="0" hidden>
+            <table>
+              <thead><tr><th scope="col">Tarikh bayaran</th><th scope="col">Rujukan</th><th scope="col">Amaun</th></tr></thead>
+              <tbody id="overview-payments"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+    <div class="admin-editors">
+      <section class="panel" id="admin-companies" hidden>
+        <h2>Cipta ruang kerja syarikat</h2>
+        <p>Gunakan UID Firebase akaun majikan yang telah diwujudkan. Tetapkan langganan aktif atau percubaan selepas ruang kerja dicipta.</p>
+        <form id="company-form" method="post">
+          <label>Nama syarikat<input name="companyName" maxlength="120" required></label>
+          <label>Kod ruang kerja<input name="companyId" pattern="[a-z0-9][a-z0-9\-]{2,59}" maxlength="60" required></label>
+          <label>Nama Admin Syarikat<input name="ownerName" maxlength="100" required></label>
+          <label>UID Firebase Admin Syarikat<input name="ownerUid" pattern="[A-Za-z0-9_\-]{1,128}" maxlength="128" required></label>
+          <button type="submit">Cipta ruang kerja</button>
+        </form>
+      </section>
+      <section class="panel" id="admin-plans" hidden>
+        <h2>Pakej dan ciri</h2>
+        <form id="plan-form" method="post">
+          <label>Pakej untuk disunting<select name="existing"><option value="">Pakej baharu</option></select></label>
+          <label>Nama pakej<input name="name" required maxlength="100"></label>
+          <label>Harga setiap kitaran (RM)<input name="price" type="number" min="0" max="100000" step="0.01" required></label>
+          <label>Kitaran<select name="cycle"><option value="monthly">Bulanan</option><option value="annual">Tahunan</option></select></label>
+          <fieldset><legend>Ciri dalam pakej</legend><div id="plan-features"></div></fieldset>
+          <label>Status<select name="status"><option value="draft">Draf</option><option value="active">Aktif</option><option value="archived">Arkib</option></select></label>
+          <button>Simpan pakej</button>
+        </form>
+        <ul id="plans" class="records"></ul>
+      </section>
+      <section class="panel" id="admin-subscriptions" hidden>
+        <h2>Syarikat dan langganan</h2>
+        <form id="subscription-form" method="post">
+          <label>Syarikat<select name="company" required></select></label>
+          <label>Pakej aktif<select name="plan" required></select></label>
+          <label>Status<select name="status"><option value="trial">Percubaan</option><option value="active">Aktif</option><option value="suspended">Digantung</option><option value="expired">Tamat</option></select></label>
+          <label>Tarikh tamat<input name="end" type="date" required></label>
+          <button>Simpan langganan</button>
+        </form>
+        <ul id="subscriptions" class="records"></ul>
+      </section>
+      <section class="panel" id="admin-payments" hidden>
+        <h2>Rekod bayaran</h2>
+        <form id="payment-form" method="post">
+          <label>Syarikat<select name="company" required></select></label>
+          <label>Rujukan transaksi<input name="reference" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,59}" required></label>
+          <label>Amaun (RM)<input name="amount" type="number" min="0.01" max="100000" step="0.01" required></label>
+          <label>Tarikh bayaran<input name="date" type="date" required></label>
+          <button>Rekod bayaran diterima</button>
+        </form>
+        <ul id="payments" class="records"></ul>
+      </section>
+    </div>
+  </section>
+</main>
+  <footer class="company-footer portal-company-footer" aria-label="Maklumat penyedia DMR OneBiz">
+    <address class="company-address">
+      <strong>DMR TELCO &amp; NETWORK DIGITAL SDN. BHD.</strong>
+      <span class="company-number">SSM 202601015411 (1677508-A)</span>
+      <span>No. 237B, Tingkat 2, Jalan Bandar 13</span>
+      <span>Taman Melawati, 53100 Kuala Lumpur</span>
+      <span>E-mel <a href="mailto:info@dmronebizsyarikat.com">info@dmronebizsyarikat.com</a></span>
+    </address>
+  </footer>
+</body>
+</html>

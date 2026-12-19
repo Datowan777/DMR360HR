@@ -1,0 +1,49 @@
+.platform {
+  --billing-ink: #18362d;
+  --billing-line: #d8e4dd;
+}
+
+.platform #admin-login { max-width: 450px; }
+.platform-toolbar, .platform-toolbar nav, .billing-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.platform-toolbar {
+  justify-content: space-between;
+  padding: 10px;
+  border: 1px solid var(--billing-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.platform-toolbar nav button { color: var(--billing-ink); background: transparent; }
+.platform-toolbar nav button[aria-pressed="true"] { color: #fff; background: #16523a; }
+.company-filter { width: min(100%, 460px); margin-block: 24px 14px; }
+.billing-heading { justify-content: space-between; margin-bottom: 12px; }
+.billing-heading h2 { margin: 0; }
+.subscription-warning {
+  border-inline-start: 4px solid #a13d20;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: #702713;
+  background: #fff1e7;
+}
+.billing-overview { display: grid; gap: 14px; }
+.billing-overview > .panel { margin: 0; padding: 20px; }
+.billing-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.billing-details dt { font-weight: 650; }
+.billing-details dd { overflow-wrap: anywhere; }
+.access-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.access-list .unavailable, #overview-status[data-inactive="true"] { background: #edf0ee; color: #3c4e46; }
+.billing-table { overflow-x: auto; }
+.billing-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.billing-table th, .billing-table td { padding: 12px; border-bottom: 1px solid var(--billing-line); }
+.billing-table th { color: var(--billing-ink); background: #ecf3ee; }
+.billing-table td:last-child, .billing-table th:last-child { text-align: right; white-space: nowrap; }
+.billing-table td { overflow-wrap: anywhere; }
+.admin-editors form { max-width: 560px; }
+.admin-editors .records { margin-top: 18px; }
+@media (min-width: 780px) {
+  .billing-overview { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}

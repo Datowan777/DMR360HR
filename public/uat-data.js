@@ -1,9 +1,8 @@
 import { firestoreRoot } from './firebase-access.js';
 
-const companies = ['meridian-uat', 'nusa-uat'];
-const documents = firestoreRoot.split('/v1/')[1];
+const documents = () => firestoreRoot.split('/v1/')[1];
 const companyPath = company => {
-  if (!companies.includes(company)) throw new Error('Syarikat UAT tidak sah.');
+  if (!/^[a-z0-9-]{1,60}$/.test(company)) throw new Error('ID syarikat tidak sah.');
   return 'companies/' + company;
 };
 
@@ -16,9 +15,9 @@ async function firestore(path, token, body) {
   });
   if (response.status === 404 && !body) return null;
   if (response.status === 401) throw new Error('Sesi tamat. Log masuk semula.');
-  if (response.status === 403) throw new Error('Akses ditolak oleh Firebase UAT.');
+  if (response.status === 403) throw new Error('Akses ditolak oleh Firebase.');
   if ([400, 409, 412].includes(response.status)) throw new Error('Rekod berubah atau tidak sah. Muat semula dan cuba lagi.');
-  if (!response.ok) throw new Error('Firebase UAT tidak dapat memproses rekod.');
+  if (!response.ok) throw new Error('Firebase tidak dapat memproses rekod.');
   return response.json();
 }
 
@@ -28,7 +27,7 @@ const requestsPath = (company, uid) => companyPath(company) + '/staffRequests/' 
 
 function write(path, fields, timeField, currentDocument, updateMask) {
   return {
-    update: { name: documents + '/' + path, fields },
+    update: { name: documents() + '/' + path, fields },
     ...(timeField && { updateTransforms: [{ fieldPath: timeField, setToServerValue: 'REQUEST_TIME' }] }),
     currentDocument,
     ...(updateMask && { updateMask: { fieldPaths: updateMask } })
@@ -43,7 +42,7 @@ export async function getMembership(company, session) {
     const record = await get(companyPath(company) + '/members/' + session.uid, session);
     return record?.fields?.active?.booleanValue === true ? record.fields.role?.stringValue ?? 'member' : null;
   } catch (error) {
-    if (error.message === 'Akses ditolak oleh Firebase UAT.') return null;
+    if (error.message === 'Akses ditolak oleh Firebase.') return null;
     throw error;
   }
 }
@@ -104,10 +103,11 @@ export function getShift(company, session, uid, shiftId) {
   return get(companyPath(company) + '/attendance/' + uid + '/shifts/' + shiftId, session);
 }
 
-export async function submitRequest(company, session, { kind, detail, date, endDate, amountSen }) {
+export async function submitRequest(company, session, { kind, detail, date, endDate, amountSen, minutes }) {
   await commit(session, [write(requestsPath(company, session.uid) + '/' + crypto.randomUUID(), {
     kind: value(kind), detail: value(detail), date: value(date), endDate: value(endDate),
-    amountSen: { integerValue: String(amountSen) }, status: value('Menunggu')
+    amountSen: integer(amountSen), status: value('Menunggu'),
+    ...(kind === 'ot' && { minutes: integer(minutes) })
   }, 'submittedAt', { exists: false })]);
 }
 
@@ -117,11 +117,88 @@ export function listRequests(company, session, uid, after) {
 }
 
 export async function reviewRequest(session, record, decision) {
-  const path = record.name.slice(documents.length + 1);
+  const path = record.name.slice(documents().length + 1);
   await commit(session, [write(path, { status: value(decision) }, 'reviewedAt',
     { updateTime: record.updateTime }, ['status'])]);
 }
 
-export function listMembers(company, session) {
-  return query(companyPath(company), session, 'members', { limit: 100 });
+export async function listMembers(company, session) {
+  const records = [];
+  let nextPageToken;
+  do {
+    const params = new URLSearchParams({ pageSize: '100' });
+    if (nextPageToken) params.set('pageToken', nextPageToken);
+    const page = await get(companyPath(company) + '/members?' + params, session);
+    records.push(...(page?.documents ?? []));
+    nextPageToken = page?.nextPageToken;
+  } while (nextPageToken);
+  return records;
+}
+
+export function saveEmployeeProfile(company, session, uid, profile, previous) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('UID Firebase pekerja tidak sah.');
+  const fields = {
+    role: value('employee'), active: { booleanValue: profile.active },
+    displayName: value(profile.displayName), staffNumber: value(profile.staffNumber),
+    jobTitle: value(profile.jobTitle), department: value(profile.department), updatedBy: value(session.uid)
+  };
+  return commit(session, [write(companyPath(company) + '/members/' + uid, fields, 'updatedAt',
+    previous ? { updateTime: previous.updateTime } : { exists: false })]);
+}
+
+const integer = number => ({ integerValue: String(number) });
+const workspacePath = (company, uid) => companyPath(company) + '/staffWorkspace/' + uid;
+
+export async function listWorkspace(company, session, uid, collection, { includeHistory = false } = {}) {
+  const path = workspacePath(company, uid);
+  const sort = collection === 'tasks' ? 'createdAt' : 'period';
+  const limit = 30;
+  const records = [];
+  let page;
+  do {
+    page = await query(path, session, collection, { sort, limit, after: records.at(-1) });
+    records.push(...page);
+  } while (includeHistory && page.length === limit);
+  return records;
+}
+
+export function listScheduledShifts(company, session, uid) {
+  return query(workspacePath(company, uid), session, 'schedules', { sort: 'date' });
+}
+
+export function saveScheduledShift(company, session, uid, { date, start, end, note, previous }) {
+  if (start >= end) throw new Error('Waktu tamat mesti selepas waktu mula pada hari yang sama.');
+  const path = workspacePath(company, uid) + '/schedules/' + date;
+  return commit(session, [write(path, { date: value(date), start: value(start), end: value(end), note: value(note) },
+    'updatedAt', previous ? { updateTime: previous.updateTime } : { exists: false })]);
+}
+
+export function createTask(company, session, uid, { title, date }) {
+  const path = workspacePath(company, uid) + '/tasks/' + crypto.randomUUID();
+  return commit(session, [write(path, { title: value(title), date: value(date), status: value('Baharu') },
+    'createdAt', { exists: false })]);
+}
+
+export function advanceTask(session, record, evidence) {
+  const status = evidence ? 'Siap' : 'Diterima';
+  const fields = { status: value(status), ...(evidence && { evidence: value(evidence) }) };
+  return commit(session, [write(record.name.slice(documents().length + 1), fields, 'updatedAt',
+    { updateTime: record.updateTime }, Object.keys(fields))]);
+}
+
+export function createKpi(company, session, uid, { title, period, target, actual }) {
+  const path = workspacePath(company, uid) + '/kpis/' + crypto.randomUUID();
+  const fields = { title: value(title), period: value(period), target: integer(target), actual: integer(actual) };
+  return commit(session, [write(path, fields, 'createdAt', { exists: false })]);
+}
+
+export function updateKpi(session, record, actual) {
+  return commit(session, [write(record.name.slice(documents().length + 1), { actual: integer(actual) },
+    null, { updateTime: record.updateTime }, ['actual'])]);
+}
+
+export function publishSlip(company, session, uid, { period, grossSen, deductionsSen }) {
+  const path = workspacePath(company, uid) + '/slips/' + period;
+  return commit(session, [write(path, { period: value(period), grossSen: integer(grossSen), deductionsSen: integer(deductionsSen) },
+    'createdAt', { exists: false })]);
 }

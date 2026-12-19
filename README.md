@@ -28,6 +28,29 @@ Setiap sesi menyimpan dua swafoto JPEG terhad kepada 90 KB setiap satu sebagai l
 
 Sebelum penerbitan, uji peraturan emulator dengan akaun simulasi Owner, HR dan dua pekerja berlainan syarikat. Uji dua permintaan Clock In serentak, Clock Out, capaian rentas syarikat, kehadiran tanpa gambar, cuti dan tuntutan. Selepas peraturan diterbitkan, ulang ujian di UAT melalui HTTPS.
 
+### Dashboard pekerja dan majikan
+
+Di halaman akses awan, pekerja disahkan menggunakan dashboard Kerja Hari Ini. Owner UAT dan HR membuka Pusat Kawalan Majikan. Pilih pekerja simulasi untuk semak cuti, OT dan tuntutan, tugaskan arahan, tetapkan KPI atau terbitkan satu slip simulasi bagi setiap bulan. Pekerja boleh mengesahkan arahan dan merekod catatan hasil. Akses modul ini dikawal melalui Firestore Rules dan memerlukan versi peraturan yang sepadan.
+
+Slip UAT menggunakan gaji kasar dan potongan yang diisi oleh majikan. Pekerja boleh membuka slip sendiri dan menggunakan fungsi Cetak / Simpan PDF. Draf dan pengiraan payroll berkanun kekal di luar aliran slip UAT ini.
+
+
+## Firebase Production
+
+Firebase Production menggunakan projek `dmr360-hr-production` dengan peraturan dalam `firestore.production.rules`. Binaan statik biasa kekal UAT. Untuk menguji binaan Production, tetapkan arahan binaan Netlify kepada `node scripts/configure-firebase.mjs` dan tetapkan `DMR_HR_DEPLOY_ENV=production` dan `DMR_HR_PRODUCTION_WEB_API_KEY` pada konteks yang menyasarkan projek Production. Jika Netlify mengesan konfigurasi web Firebase sebagai rahsia, sahkan sekatan API bagi kunci web dan gunakan pengecualian khusus untuk nilai konfigurasi tersebut. Simpan pengimbasan rahsia lain.
+
+Akaun Production perlu mengesahkan emel dan mempunyai keahlian aktif dengan peranan `owner`, `hr` atau `employee` di bawah syarikat sendiri. Fahami kelulusan keahlian di Firebase sebagai pemberian akses kepada data HR. Untuk ujian berhos, gunakan akaun simulasi dan data rekaan dalam syarikat `sherwanis-simulasi`. Slip dalam dashboard ini kekal slip simulasi.
+
+
+### Super Admin DMR HR
+
+`/platform-admin.html` menggunakan Firebase Production. Selepas akaun pemilik mengesahkan emel, pentadbir Firebase boleh mewujudkan `platformAdmins/{firebaseAuthUid}` dengan `active: true` untuk UID yang diluluskan. Akaun majikan biasa kekal menggunakan dashboard syarikat. Panel platform boleh membaca direktori syarikat tanpa akses terus kepada rekod HR pekerja.
+
+Pelan menyimpan harga dalam sen, kitaran bil, status dan ciri. Langganan menyimpan salinan harga dan ciri pada waktu pakej dipilih. Selepas langganan ditetapkan, status, tarikh tamat dan ciri mengawal tindakan tulis modul HR di Firestore. Rekod terdahulu kekal boleh dibaca oleh peranan yang berkenaan, dan pekerja boleh menamatkan syif yang telah dibuka. Bayaran direkod secara manual mengikut rujukan unik bagi setiap syarikat. Rekod bayaran hanya boleh ditambah melalui panel dan tidak mengaktifkan langganan secara automatik.
+
+Untuk menguji kawalan platform dalam emulator, jalankan `firebase emulators:exec --config firebase.production.json --only auth,firestore --project dmr360-hr-production 'node scripts/check-platform-rules.mjs'`. Uji menggunakan Sherwanis · Data simulasi sebelum memberi akses pada data pelanggan sebenar.
+
+
 ## Fasa produk
 
 - UAT HR. Sediakan onboarding syarikat dan import pekerja CSV dengan pratonton, akses mengikut syarikat, peranan HR/Finance/pengurus/pekerja, dokumen pekerja, cuti, tuntutan dan kehadiran mengikut lokasi atau syif.

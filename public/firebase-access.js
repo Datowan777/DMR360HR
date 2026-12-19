@@ -1,17 +1,65 @@
-const project = 'dmr360-hr-uat';
-export const firestoreRoot = 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
-const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+const environments = {
+  'dmr360-hr-uat': {
+    production: false,
+    companies: { 'meridian-uat': 'Meridian Niaga UAT', 'nusa-uat': 'Nusa Digital UAT' }
+  },
+  'dmr360-hr-production': {
+    production: true,
+    companies: {
+      'sherwanis-trading-industries': 'Sherwanis Trading & Industries Sdn. Bhd.',
+      'sherwanis-simulasi': 'Sherwanis · Data simulasi'
+    }
+  }
+};
 
-export async function signInUat(apiKey, email, password, request = fetch) {
-  const response = await request(authRoot + '?key=' + encodeURIComponent(apiKey), {
+const endpoint = project => 'https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents';
+export let firestoreRoot = endpoint('dmr360-hr-uat');
+
+export function configureFirebase(projectId = 'dmr360-hr-uat') {
+  if (!Object.hasOwn(environments, projectId)) throw new Error('Projek Firebase tidak disokong.');
+  firestoreRoot = endpoint(projectId);
+  return environments[projectId];
+}
+
+const authRoot = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+
+function authRequest(operation, apiKey, body, request) {
+  return request(authRoot + operation + '?key=' + encodeURIComponent(apiKey), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, returnSecureToken: true })
+    body: JSON.stringify(body)
   });
+}
+
+export async function signInUat(apiKey, email, password, request = fetch) {
+  const response = await authRequest('signInWithPassword', apiKey,
+    { email, password, returnSecureToken: true }, request);
   if (!response.ok) throw new Error('Log masuk Firebase gagal.');
   const { idToken, localId } = await response.json();
   if (typeof idToken !== 'string' || !idToken || typeof localId !== 'string' || !localId) throw new Error('Sesi Firebase tidak sah.');
   return { idToken, uid: localId };
+}
+
+export async function isEmailVerified(apiKey, session, request = fetch) {
+  const response = await authRequest('lookup', apiKey, { idToken: session.idToken }, request);
+  if (!response.ok) throw new Error('Pengesahan emel tidak dapat disemak.');
+  const { users } = await response.json();
+  return users?.[0]?.emailVerified === true;
+}
+
+export async function sendPasswordReset(apiKey, email, request = fetch) {
+  const response = await authRequest('sendOobCode', apiKey, { requestType: 'PASSWORD_RESET', email }, request);
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  if (body?.error?.message !== 'EMAIL_NOT_FOUND') {
+    throw new Error('Tetapan semula kata laluan belum dapat diminta. Cuba sebentar lagi.');
+  }
+}
+
+export async function sendVerificationEmail(apiKey, session, request = fetch) {
+  const response = await authRequest('sendOobCode', apiKey,
+    { requestType: 'VERIFY_EMAIL', idToken: session.idToken }, request);
+  if (!response.ok) throw new Error('Firebase tidak dapat menghantar emel pengesahan.');
 }
 
 export async function readCompany(companyId, idToken, request = fetch) {
