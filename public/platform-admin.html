@@ -22,6 +22,7 @@
     <div class="platform-toolbar">
       <nav aria-label="Bahagian Super Admin">
         <button type="button" data-admin-view="overview" aria-pressed="true">Ringkasan</button>
+        <button type="button" data-admin-view="companies" aria-pressed="false">Syarikat</button>
         <button type="button" data-admin-view="subscriptions" aria-pressed="false">Langganan</button>
         <button type="button" data-admin-view="plans" aria-pressed="false">Pakej dan ciri</button>
         <button type="button" data-admin-view="payments" aria-pressed="false">Bayaran</button>
@@ -80,6 +81,17 @@
       </div>
     </section>
     <div class="admin-editors">
+      <section class="panel" id="admin-companies" hidden>
+        <h2>Cipta ruang kerja syarikat</h2>
+        <p>Gunakan UID Firebase akaun majikan yang telah diwujudkan. Tetapkan langganan aktif atau percubaan selepas ruang kerja dicipta.</p>
+        <form id="company-form" method="post">
+          <label>Nama syarikat<input name="companyName" maxlength="120" required></label>
+          <label>Kod ruang kerja<input name="companyId" pattern="[a-z0-9][a-z0-9\-]{2,59}" maxlength="60" required></label>
+          <label>Nama Admin Syarikat<input name="ownerName" maxlength="100" required></label>
+          <label>UID Firebase Admin Syarikat<input name="ownerUid" pattern="[A-Za-z0-9_\-]{1,128}" maxlength="128" required></label>
+          <button type="submit">Cipta ruang kerja</button>
+        </form>
+      </section>
       <section class="panel" id="admin-plans" hidden>
         <h2>Pakej dan ciri</h2>
         <form id="plan-form" method="post">

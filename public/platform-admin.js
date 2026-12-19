@@ -1,7 +1,7 @@
 import { configureFirebase, isEmailVerified, signInUat } from './firebase-access.js';
 import {
   featureArray, features, integer, isPlatformAdmin, listPlatformRecords,
-  moneyInSen, recordId, savePlatformRecord, simulateInvoicePayment, string, timestamp
+  moneyInSen, provisionCompany, recordId, savePlatformRecord, simulateInvoicePayment, string, timestamp
 } from './platform-data.js';
 
 const ui = id => document.getElementById(id);
@@ -253,6 +253,17 @@ function handleSubmit(form, save) {
     }
   };
 }
+
+const companyForm = ui('company-form');
+handleSubmit(companyForm, async (account, input) => {
+  const name = input.get('companyName').trim();
+  const ownerName = input.get('ownerName').trim();
+  if (!name || !ownerName) throw new Error('Masukkan nama syarikat dan nama Admin Syarikat.');
+  await provisionCompany(account, {
+    id: input.get('companyId'), name, ownerUid: input.get('ownerUid'), ownerName
+  });
+  if (account === session) companyForm.reset();
+});
 
 handleSubmit(invoiceForm, async (account, input) => {
   const companyId = companyFilter.value;

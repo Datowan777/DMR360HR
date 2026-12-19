@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { configureFirebase } from '../public/firebase-access.js';
-import { featureArray, integer, isPlatformAdmin, listPlatformRecords, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
-import { listScheduledShifts, saveScheduledShift, submitRequest } from '../public/uat-data.js';
+import { featureArray, integer, isPlatformAdmin, listPlatformRecords, provisionCompany, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
+import { getMembership, listMembers, listScheduledShifts, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
 
 const project = 'dmr360-hr-production';
 const company = 'sherwanis-simulasi';
@@ -122,3 +122,31 @@ await assert.rejects(savePlatformRecord(admin, path, payment));
 await assert.rejects(savePlatformRecord(admin, path, { ...payment, amountSen: integer(1) }, savedPayment), /ditolak/);
 console.log('PASS: verified Super Admin, company directory, versioned plan terms, feature access, suspension, unique payment, and role isolation.');
 console.log('PASS: jadual syif, kawalan peranan, invois, transaksi atomik bayaran simulasi dan sekatan bayaran berganda.');
+
+const [customerOwner, customerEmployee] = await Promise.all([account('customer-owner', true), account('customer-worker', true)]);
+const customer = 'pelanggan-' + randomUUID().slice(0, 8);
+const companyInput = { id: customer, name: 'Pelanggan Simulasi', ownerUid: customerOwner.uid, ownerName: 'Admin Pelanggan' };
+await assert.rejects(provisionCompany(owner, companyInput), /ditolak/);
+await provisionCompany(admin, companyInput);
+await assert.rejects(provisionCompany(admin, companyInput));
+assert.equal(await getMembership(customer, customerOwner), null);
+
+await savePlatformRecord(admin, 'salesPlans/customer', { ...plan, name: string('Pelanggan') });
+await savePlatformRecord(admin, 'salesSubscriptions/' + customer, {
+  ...subscription, planId: string('customer'), planName: string('Pelanggan')
+});
+assert.equal(await getMembership(customer, customerOwner), 'owner');
+await assert.rejects(listMembers(customer, owner), /ditolak/);
+
+const employee = { displayName: 'Pekerja Ujian', staffNumber: 'A101', jobTitle: 'Eksekutif', department: 'Operasi', active: true };
+await assert.rejects(saveEmployeeProfile(customer, worker, customerEmployee.uid, employee), /ditolak/);
+await assert.rejects(saveEmployeeProfile(customer, customerOwner, customerOwner.uid, employee));
+await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, employee);
+assert.equal(await getMembership(customer, customerEmployee), 'employee');
+assert.equal(await getMembership(company, customerEmployee), null);
+await assert.rejects(listMembers(customer, customerEmployee), /ditolak/);
+await assert.rejects(listMembers(customer, admin), /ditolak/);
+const workerRecord = (await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid));
+await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, { ...employee, active: false }, workerRecord);
+assert.equal(await getMembership(customer, customerEmployee), null);
+console.log('PASS: company onboarding, subscription gate, employee directory and tenant isolation.');

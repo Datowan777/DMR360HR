@@ -2,7 +2,7 @@ import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendP
 import {
   advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
   listMembers, listRequests, listScheduledShifts, listWorkspace, publishSlip, readAttendance, recordAttendance,
-  saveScheduledShift,
+  saveEmployeeProfile, saveScheduledShift,
   reviewRequest, submitRequest, updateKpi
 } from './uat-data.js';
 
@@ -13,6 +13,7 @@ const resetButton = ui('reset-password');
 const companyPicker = ui('company');
 const staffPicker = ui('staff');
 const scheduleForm = ui('schedule-form');
+const employeeProfile = ui('employee-profile-form');
 const eaForm = ui('ea-draft');
 const approvalFilter = ui('approval-filter');
 const requestForm = ui('request-form');
@@ -233,6 +234,7 @@ async function refresh() {
     if (!current(context)) return;
     if (!record.allowed) throw new Error('Akses ditolak oleh Firebase.');
     context.companyName = record.name;
+    companyPicker.selectedOptions[0].textContent = record.name;
     ui('company-summary').append(card('Syarikat', record.name));
     ui('environment-label').textContent = environment.production
       ? (company === 'sherwanis-simulasi' ? 'Production · Data simulasi' : 'Production')
@@ -268,6 +270,42 @@ async function showEmployee(context) {
     environment.production && showSchedule(context, context.session.uid)]);
 }
 
+function loadEmployeeProfile() {
+  const fields = view?.staffRecords?.get(employeeProfile.elements.existing.value)?.fields;
+  const uid = employeeProfile.elements.staffUid;
+  uid.value = fields ? employeeProfile.elements.existing.value : '';
+  uid.readOnly = Boolean(fields);
+  for (const key of ['displayName', 'staffNumber', 'jobTitle', 'department']) {
+    employeeProfile.elements[key].value = fields?.[key]?.stringValue ?? '';
+  }
+  employeeProfile.elements.active.value = fields?.active?.booleanValue === false ? 'no' : 'yes';
+}
+employeeProfile.elements.existing.onchange = loadEmployeeProfile;
+
+employeeProfile.onsubmit = async event => {
+  event.preventDefault();
+  const context = view;
+  if (!environment.production || !['owner', 'hr'].includes(context?.role)) return;
+  const input = Object.fromEntries(new FormData(employeeProfile));
+  const profile = Object.fromEntries(['displayName', 'staffNumber', 'jobTitle', 'department'].map(key => [key, input[key].trim()]));
+  const status = ui('employee-profile-status');
+  if (!profile.displayName) {
+    status.textContent = 'Masukkan nama penuh pekerja.';
+    return;
+  }
+  const action = employeeProfile.querySelector('button[type="submit"]');
+  action.disabled = true;
+  try {
+    await saveEmployeeProfile(context.company, context.session, input.staffUid,
+      { ...profile, active: input.active === 'yes' }, context.staffRecords.get(input.existing));
+    if (!current(context)) return;
+    await refresh();
+    if (session === context.session && view?.company === context.company) status.textContent = 'Rekod pekerja disimpan.';
+  } catch (error) {
+    if (current(context)) status.textContent = error.message;
+  } finally { action.disabled = false; }
+};
+
 async function showManagement(context) {
   const [count, members] = await Promise.all([
     countClockedIn(context.company, context.session),
@@ -275,7 +313,18 @@ async function showManagement(context) {
   ]);
   if (!current(context)) return;
   ui('company-summary').append(card('Pekerja sedang Clock In', count));
-  const staff = members.filter(record => record.fields?.active?.booleanValue && record.fields.role?.stringValue === 'employee');
+  context.staffRecords = new Map(members.filter(record => record.fields?.role?.stringValue === 'employee')
+    .map(record => [record.name.split('/').at(-1), record]));
+  const staff = [...context.staffRecords.values()].filter(record => record.fields.active?.booleanValue);
+  employeeProfile.elements.existing.replaceChildren(new Option('Pekerja baharu', ''));
+  for (const [uid, record] of context.staffRecords) {
+    const fields = record.fields;
+    const label = fields.displayName?.stringValue || uid;
+    employeeProfile.elements.existing.append(new Option(label + (fields.active?.booleanValue ? '' : ' · Tidak aktif'), uid));
+  }
+  loadEmployeeProfile();
+  ui('employee-profile-status').textContent = '';
+  ui('employee-directory').hidden = !environment.production;
   ui('company-summary').append(card('Pekerja aktif', staff.length));
   staffPicker.replaceChildren(new Option('Pilih pekerja', ''));
   for (const record of staff) {
@@ -534,6 +583,7 @@ try {
   if (environment.production) {
     ui('environment-label').textContent = 'Production';
     ui('platform-admin-link').hidden = false;
+    ui('workspace-code-label').hidden = false;
     document.title = 'Dashboard Production | DMR HR & Payroll';
     ui('heading').textContent = 'Log masuk DMR HR Production';
   }
@@ -550,7 +600,7 @@ signIn.onsubmit = async event => {
   button.disabled = true;
   pendingVerification = undefined;
   verificationButton.hidden = true;
-  const { email, password } = Object.fromEntries(new FormData(signIn));
+  const { email, password, workspaceCode } = Object.fromEntries(new FormData(signIn));
   signIn.reset();
   try {
     const account = await signInUat(apiKey, email, password);
@@ -562,17 +612,21 @@ signIn.onsubmit = async event => {
       return;
     }
     const { companies, production } = environment;
-    const ids = Object.keys(companies);
+    const ids = [...new Set([...Object.keys(companies), ...(production && workspaceCode ? [workspaceCode] : [])])];
     const [owner, ...roles] = await Promise.all([
       production ? false : hasUatOwnerRole(account.uid, account.idToken),
       ...ids.map(company => getMembership(company, account))
     ]);
     memberships = new Map(ids.map((id, index) => [id, roles[index]])
       .filter(([, role]) => ['owner', 'hr', 'employee'].includes(role)));
+    if (production && workspaceCode && !memberships.has(workspaceCode)) {
+      throw new Error('Akses kepada kod ruang kerja ini belum diberikan atau langganan belum aktif.');
+    }
     if (!owner && !memberships.size) throw new Error('Akaun ini belum diberi peranan syarikat.');
     isOwner = owner;
     session = account;
-    companyPicker.replaceChildren(...(owner ? ids : [...memberships.keys()]).map(id => new Option(companies[id], id)));
+    companyPicker.replaceChildren(...(owner ? ids : [...memberships.keys()]).map(id => new Option(companies[id] ?? id, id)));
+    if (workspaceCode && memberships.has(workspaceCode)) companyPicker.value = workspaceCode;
     signIn.hidden = true;
     ui('company-access').hidden = false;
     await refresh();

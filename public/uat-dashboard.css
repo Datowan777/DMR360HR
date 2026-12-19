@@ -134,3 +134,8 @@ dd { margin: 0; }
   .dashboard > #ea-preview[open] { display: block !important; position: static; width: 100%; max-width: none; border: 0; margin: 0; }
   #ea-preview::backdrop, #ea-preview .uat-toolbar { display: none; }
 }
+
+#employee-directory { margin-block: 16px; padding: 12px; border: 1px solid var(--management-border); border-radius: 10px; }
+#employee-profile-form { margin-top: 12px; }
+#employee-profile-status:empty { display: none; }
+.field-help { font-size: .82rem; font-weight: 400; }

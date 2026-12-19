@@ -122,8 +122,28 @@ export async function reviewRequest(session, record, decision) {
     { updateTime: record.updateTime }, ['status'])]);
 }
 
-export function listMembers(company, session) {
-  return query(companyPath(company), session, 'members', { limit: 100 });
+export async function listMembers(company, session) {
+  const records = [];
+  let nextPageToken;
+  do {
+    const params = new URLSearchParams({ pageSize: '100' });
+    if (nextPageToken) params.set('pageToken', nextPageToken);
+    const page = await get(companyPath(company) + '/members?' + params, session);
+    records.push(...(page?.documents ?? []));
+    nextPageToken = page?.nextPageToken;
+  } while (nextPageToken);
+  return records;
+}
+
+export function saveEmployeeProfile(company, session, uid, profile, previous) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('UID Firebase pekerja tidak sah.');
+  const fields = {
+    role: value('employee'), active: { booleanValue: profile.active },
+    displayName: value(profile.displayName), staffNumber: value(profile.staffNumber),
+    jobTitle: value(profile.jobTitle), department: value(profile.department), updatedBy: value(session.uid)
+  };
+  return commit(session, [write(companyPath(company) + '/members/' + uid, fields, 'updatedAt',
+    previous ? { updateTime: previous.updateTime } : { exists: false })]);
 }
 
 const integer = number => ({ integerValue: String(number) });

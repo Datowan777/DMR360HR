@@ -14,6 +14,10 @@
   <form id="sign-in" method="post">
     <label>E-mel akaun<input required type="email" name="email" autocomplete="username"></label>
     <label>Kata laluan<input required type="password" name="password" autocomplete="current-password"></label>
+    <label id="workspace-code-label" hidden>Kod ruang kerja syarikat
+      <input name="workspaceCode" maxlength="60" pattern="[a-z0-9][a-z0-9\-]{2,59}" autocomplete="off">
+      <span class="field-help">Isi kod yang diberikan oleh DMR untuk syarikat pelanggan.</span>
+    </label>
     <button type="submit" disabled>Log masuk</button>
     <button type="button" id="reset-password" class="secondary" disabled>Tetapkan semula kata laluan</button>
   </form>
@@ -87,6 +91,23 @@
     <section id="management" class="panel" hidden>
       <h2>Pekerja</h2>
       <label>Pekerja<select id="staff"></select></label>
+      <details id="employee-directory" hidden>
+        <summary>Urus direktori pekerja</summary>
+        <p>Pautkan rekod kepada UID akaun Firebase pekerja yang telah diwujudkan.</p>
+        <form id="employee-profile-form" method="post">
+          <label>Rekod untuk disunting<select name="existing"><option value="">Pekerja baharu</option></select></label>
+          <label>UID Firebase pekerja<input name="staffUid" maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" required></label>
+          <div class="form-row">
+            <label>Nama penuh<input name="displayName" maxlength="100" required></label>
+            <label>No. pekerja<input name="staffNumber" maxlength="32"></label>
+            <label>Jawatan<input name="jobTitle" maxlength="80"></label>
+            <label>Jabatan<input name="department" maxlength="80"></label>
+          </div>
+          <label>Status<select name="active"><option value="yes">Aktif</option><option value="no">Tidak aktif</option></select></label>
+          <button type="submit">Simpan pekerja</button>
+        </form>
+        <p id="employee-profile-status" role="status"></p>
+      </details>
       <div id="manage-workspace" class="management-workspace" hidden>
         <div class="admin-modules">
           <section><h3>Arahan kerja</h3>

@@ -72,6 +72,17 @@ export function savePlatformRecord(session, path, fields, previous) {
   return firestore(session, ':commit', { writes: [platformWrite(session, path, fields, previous)] });
 }
 
+export function provisionCompany(session, { id, name, ownerUid, ownerName }) {
+  return firestore(session, ':commit', { writes: [
+    platformWrite(session, 'companies/' + id, {
+      name: string(name), ownerUid: string(ownerUid), workspaceEnabled: { booleanValue: true }
+    }),
+    platformWrite(session, 'companies/' + id + '/members/' + ownerUid, {
+      displayName: string(ownerName), role: string('owner'), active: { booleanValue: true }
+    })
+  ] });
+}
+
 export function simulateInvoicePayment(session, invoice, paidOn) {
   const companyId = invoice.fields.companyId.stringValue;
   if (companyId !== 'sherwanis-simulasi') throw new Error('Bayaran simulasi hanya tersedia untuk Sherwanis Simulasi.');
