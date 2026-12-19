@@ -160,8 +160,9 @@ service cloud.firestore {
       }
 
       function hasRole(roles) {
-        return productionCompany() && verifiedAccount() && activeMember()
-          && get(memberPath()).data.get('role', '') in roles;
+        return productionCompany() && activeMember()
+          && get(memberPath()).data.get('role', '') in roles
+          && (verifiedAccount() || get(memberPath()).data.get('role', '') == 'employee');
       }
 
       function ownerOrHr() {
