@@ -16,6 +16,7 @@ const staffPicker = ui('staff');
 const scheduleForm = ui('schedule-form');
 const employeeProfile = ui('employee-profile-form');
 const loginParams = new URL(location.href).searchParams;
+const employeeLogin = loginParams.get('peranan') === 'pekerja';
 const inviteCompany = loginParams.get('jemputan');
 const validWorkspaceCode = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const registerEmployee = ui('register-employee');
@@ -749,10 +750,12 @@ try {
   environment = configureFirebase(config.projectId);
   if (environment.production) {
     ui('environment-label').textContent = 'Production';
-    ui('platform-admin-link').hidden = false;
-    ui('workspace-code-label').hidden = false;
+    ui('platform-admin-link').hidden = employeeLogin;
+    ui('workspace-code-label').hidden = employeeLogin;
+    ui('employee-login-link').hidden = employeeLogin;
+    ui('employer-login-link').hidden = !employeeLogin;
     document.title = 'Dashboard Production | DMR HR & Payroll';
-    ui('heading').textContent = 'Log masuk DMR HR Production';
+    ui('heading').textContent = employeeLogin ? 'Log masuk pekerja' : 'Log masuk DMR HR Production';
     if (validWorkspaceCode.test(inviteCompany ?? '')) {
       signIn.elements.workspaceCode.value = inviteCompany;
       signIn.elements.workspaceCode.readOnly = true;
@@ -760,13 +763,25 @@ try {
       const requestedWorkspace = (loginParams.get('ruang-kerja') ?? '').trim().toLowerCase();
       if (validWorkspaceCode.test(requestedWorkspace)) signIn.elements.workspaceCode.value = requestedWorkspace;
     }
-    registerEmployee.hidden = false;
+    registerEmployee.hidden = employeeLogin;
   }
   signIn.querySelector('button[type=submit]').disabled = false;
   resetButton.disabled = false;
   notice('');
 } catch {
   notice('Konfigurasi Firebase belum tersedia.');
+}
+
+function openWorkspace(account, roles, companyIds, owner, workspaceCode) {
+  memberships = roles;
+  isOwner = owner;
+  session = account;
+  companyPicker.replaceChildren(...companyIds.map(id => new Option(environment.companies[id] ?? id, id)));
+  if (workspaceCode && roles.has(workspaceCode)) companyPicker.value = workspaceCode;
+  signIn.hidden = true;
+  ui('employee-login-link').hidden = true;
+  ui('employer-login-link').hidden = true;
+  ui('company-access').hidden = false;
 }
 
 signIn.onsubmit = async event => {
@@ -797,15 +812,31 @@ signIn.onsubmit = async event => {
       return;
     }
     const account = await signInUat(apiKey, email.trim(), password);
-    if (!(await isEmailVerified(apiKey, account))) {
+    const { companies, production } = environment;
+    const ids = [...new Set([...Object.keys(companies), ...(production && workspaceCode ? [workspaceCode] : [])])];
+    const employeeRoles = employeeLogin && production
+      ? new Map(await Promise.all(ids.map(async company => [company, await getMembership(company, account)])))
+      : null;
+    if (employeeRoles) {
+      for (const [company, role] of employeeRoles) {
+        if (role !== 'employee') employeeRoles.delete(company);
+      }
+      if (!employeeRoles.size) throw new Error('Akaun pekerja belum dipautkan kepada syarikat. Hubungi HR untuk mengaktifkan akses.');
+    } else if (!(await isEmailVerified(apiKey, account))) {
       pendingVerification = account;
       verificationButton.disabled = false;
       verificationButton.hidden = false;
       notice('Sahkan emel akaun sebelum membuka dashboard.');
       return;
     }
-    const { companies, production } = environment;
-    const ids = [...new Set([...Object.keys(companies), ...(production && workspaceCode ? [workspaceCode] : [])])];
+    if (employeeRoles) {
+      if (workspaceCode && !employeeRoles.has(workspaceCode)) {
+        throw new Error('Akaun pekerja tiada akses kepada syarikat pada pautan ini. Hubungi HR.');
+      }
+      openWorkspace(account, employeeRoles, [...employeeRoles.keys()], false, workspaceCode);
+      await refresh();
+      return;
+    }
     const [owner, ...roles] = await Promise.all([
       production ? false : hasUatOwnerRole(account.uid, account.idToken),
       ...ids.map(company => getMembership(company, account))
@@ -819,12 +850,7 @@ signIn.onsubmit = async event => {
       throw new Error('Akses kepada kod ruang kerja ini belum diberikan atau langganan belum aktif.');
     }
     if (!owner && !memberships.size) throw new Error('Akaun ini belum diberi peranan syarikat.');
-    isOwner = owner;
-    session = account;
-    companyPicker.replaceChildren(...(owner ? ids : [...memberships.keys()]).map(id => new Option(companies[id] ?? id, id)));
-    if (workspaceCode && memberships.has(workspaceCode)) companyPicker.value = workspaceCode;
-    signIn.hidden = true;
-    ui('company-access').hidden = false;
+    openWorkspace(account, memberships, owner ? ids : [...memberships.keys()], owner, workspaceCode);
     await refresh();
   } catch (error) {
     notice(error.message);
@@ -880,7 +906,9 @@ ui('sign-out').onclick = () => {
   clearManagementDetails();
   requestForm.reset();
   updateRequestFields();
-  ui('heading').textContent = environment.production ? 'Log masuk DMR HR Production' : 'Dashboard Firebase';
+  ui('heading').textContent = environment.production ? (employeeLogin ? 'Log masuk pekerja' : 'Log masuk DMR HR Production') : 'Dashboard Firebase';
+  ui('employee-login-link').hidden = !environment.production || employeeLogin;
+  ui('employer-login-link').hidden = !environment.production || !employeeLogin;
   ui('environment-label').textContent = environment.production ? 'Production' : 'UAT · Data simulasi';
   delete document.querySelector('main').dataset.role;
   ui('payslip').close();
