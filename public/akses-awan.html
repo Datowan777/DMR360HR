@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="uat-dashboard.css">
   <script type="module" src="firebase-access-ui.js"></script>
   <link rel="stylesheet" href="/company-footer.css">
+  <link rel="stylesheet" href="/install.css">
+  <script src="/install.js" defer></script>
 </head>
 <body>
 <main class="dashboard">
@@ -31,6 +33,7 @@
     <button type="submit" disabled>Log masuk</button>
     <button type="button" id="reset-password" class="secondary" disabled>Tetapkan semula kata laluan</button>
   </form>
+  <div class="install-actions"><button class="secondary" type="button" data-install-app hidden>Pasang Aplikasi</button></div>
   <button type="button" id="send-verification" class="secondary" hidden>Hantar emel pengesahan</button>
   <p id="platform-admin-link" hidden><a href="/platform-admin.html">Log masuk Super Admin</a></p>
   <p id="notice" role="status" aria-live="polite">Memuatkan konfigurasi Firebase.</p>
@@ -292,5 +295,11 @@
       <span>E-mel <a href="mailto:info@dmronebizsyarikat.com">info@dmronebizsyarikat.com</a></span>
     </address>
   </footer>
+  <dialog class="install-help" id="install-app-help" aria-labelledby="install-app-title">
+    <h2 id="install-app-title">Pasang DMR OneBiz</h2>
+    <p><strong>Android (Chrome)</strong><br>Buka menu ⋮, pilih <strong>Pasang aplikasi</strong> atau <strong>Tambah pada skrin utama</strong>, kemudian sahkan.</p>
+    <p><strong>iPhone (Safari)</strong><br>Tekan <strong>Kongsi</strong>, pilih <strong>Tambah ke Skrin Utama</strong>, aktifkan <strong>Buka sebagai App Web</strong> jika dipaparkan, kemudian tekan <strong>Tambah</strong>.</p>
+    <form method="dialog"><button type="submit" class="button header-login secondary">Tutup</button></form>
+  </dialog>
 </body>
 </html>

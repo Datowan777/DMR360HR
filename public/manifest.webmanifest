@@ -1,7 +1,7 @@
 {
   "id": "/akses-awan.html",
-  "name": "DMRONE360HR&PAYROL",
-  "short_name": "DMR360HR",
+  "name": "DMR OneBiz HR & Payroll",
+  "short_name": "DMR OneBiz",
   "start_url": "/akses-awan.html",
   "scope": "/",
   "display": "standalone",
@@ -18,5 +18,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "lang": "ms"
 }

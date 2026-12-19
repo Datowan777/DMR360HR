@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="/landing.css">
   <script src="/landing.js" defer></script>
   <link rel="stylesheet" href="/company-footer.css">
+  <link rel="stylesheet" href="/install.css">
+  <script src="/install.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#kandungan">Langkau ke kandungan</a>
@@ -36,6 +38,7 @@
           <p>Kehadiran, cuti, kerja lebih masa dan slip gaji dalam satu ruang kerja untuk majikan dan pekerja.</p>
           <div class="actions">
             <a class="button primary" href="/demo.html">Cuba demo <span class="arrow" aria-hidden="true"></span></a>
+            <button class="button outline" type="button" data-install-app hidden>Pasang Aplikasi</button>
             <a class="button outline" href="#modul">Terokai modul</a>
           </div>
         </div>
@@ -152,5 +155,11 @@
       <a href="#atas">Kembali ke atas ↑</a>
     </div>
   </footer>
+  <dialog class="install-help" id="install-app-help" aria-labelledby="install-app-title">
+    <h2 id="install-app-title">Pasang DMR OneBiz</h2>
+    <p><strong>Android (Chrome)</strong><br>Buka menu ⋮, pilih <strong>Pasang aplikasi</strong> atau <strong>Tambah pada skrin utama</strong>, kemudian sahkan.</p>
+    <p><strong>iPhone (Safari)</strong><br>Tekan <strong>Kongsi</strong>, pilih <strong>Tambah ke Skrin Utama</strong>, aktifkan <strong>Buka sebagai App Web</strong> jika dipaparkan, kemudian tekan <strong>Tambah</strong>.</p>
+    <form method="dialog"><button type="submit" class="button header-login secondary">Tutup</button></form>
+  </dialog>
 </body>
 </html>
