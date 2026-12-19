@@ -327,3 +327,5 @@ a { color: var(--dmr-teal); }
 .payroll-checkbox { display: flex; align-items: start; }
 .payroll-checkbox input { width: 18px; min-height: 18px; flex: 0 0 18px; }
 #payroll-calculation { color: var(--dmr-teal); font-weight: 650; }
+
+.login-mode { text-align: center; margin-block: 12px; }

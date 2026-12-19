@@ -61,6 +61,18 @@ await Promise.all([
 assert.equal(await isPlatformAdmin(admin), true);
 assert.equal(await isPlatformAdmin(owner), false);
 await assert.rejects(isPlatformAdmin(unverified), /ditolak/);
+const [linkedWorker, unverifiedManager] = await Promise.all([
+  account('linked-worker', false), account('unverified-manager', false)
+]);
+assert.equal(await getMembership(company, unverified), null);
+await seed('companies/' + company + '/members/' + linkedWorker.uid, { active: bool(true), role: string('employee') });
+await seed('companies/' + company + '/members/' + unverifiedManager.uid, { active: bool(true), role: string('hr') });
+assert.equal(await getMembership(company, linkedWorker), 'employee');
+assert.equal(await getMembership(company, unverifiedManager), null);
+await assert.rejects(listMembers(company, linkedWorker), /ditolak/);
+await seed('companies/' + company + '/members/' + linkedWorker.uid, { active: bool(false), role: string('employee') });
+assert.equal(await getMembership(company, linkedWorker), null);
+
 assert.equal((await listPlatformRecords(admin, 'companies')).length, 1);
 await assert.rejects(listPlatformRecords(owner, 'companies'), /ditolak/);
 await assert.rejects(listPlatformRecords(admin, 'companies/' + company + '/members'), /ditolak/);
