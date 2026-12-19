@@ -354,6 +354,7 @@ try {
   environment = configureFirebase(config.projectId);
   if (environment.production) {
     ui('environment-label').textContent = 'Production';
+    ui('platform-admin-link').hidden = false;
     document.title = 'Dashboard Production | DMR HR & Payroll';
     ui('heading').textContent = 'Log masuk DMR HR Production';
   }

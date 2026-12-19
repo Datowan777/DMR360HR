@@ -42,6 +42,15 @@ Firebase Production menggunakan projek `dmr360-hr-production` dengan peraturan d
 Akaun Production perlu mengesahkan emel dan mempunyai keahlian aktif dengan peranan `owner`, `hr` atau `employee` di bawah syarikat sendiri. Fahami kelulusan keahlian di Firebase sebagai pemberian akses kepada data HR. Untuk ujian berhos, gunakan akaun simulasi dan data rekaan dalam syarikat `sherwanis-simulasi`. Slip dalam dashboard ini kekal slip simulasi.
 
 
+### Super Admin DMR HR
+
+`/platform-admin.html` menggunakan Firebase Production. Selepas akaun pemilik mengesahkan emel, pentadbir Firebase boleh mewujudkan `platformAdmins/{firebaseAuthUid}` dengan `active: true` untuk UID yang diluluskan. Akaun majikan biasa kekal menggunakan dashboard syarikat. Panel platform boleh membaca direktori syarikat tanpa akses terus kepada rekod HR pekerja.
+
+Pelan menyimpan harga dalam sen, kitaran bil, status dan ciri. Langganan menyimpan salinan harga dan ciri pada waktu pakej dipilih. Selepas langganan ditetapkan, status, tarikh tamat dan ciri mengawal tindakan tulis modul HR di Firestore. Rekod terdahulu kekal boleh dibaca oleh peranan yang berkenaan, dan pekerja boleh menamatkan syif yang telah dibuka. Bayaran direkod secara manual mengikut rujukan unik bagi setiap syarikat. Rekod bayaran hanya boleh ditambah melalui panel dan tidak mengaktifkan langganan secara automatik.
+
+Untuk menguji kawalan platform dalam emulator, jalankan `firebase emulators:exec --config firebase.production.json --only auth,firestore --project dmr360-hr-production 'node scripts/check-platform-rules.mjs'`. Uji menggunakan Sherwanis · Data simulasi sebelum memberi akses pada data pelanggan sebenar.
+
+
 ## Fasa produk
 
 - UAT HR. Sediakan onboarding syarikat dan import pekerja CSV dengan pratonton, akses mengikut syarikat, peranan HR/Finance/pengurus/pekerja, dokumen pekerja, cuti, tuntutan dan kehadiran mengikut lokasi atau syif.

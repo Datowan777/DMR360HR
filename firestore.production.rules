@@ -6,6 +6,73 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
+    function platformAdmin() {
+      let path = /databases/$(database)/documents/platformAdmins/$(request.auth.uid);
+      return verifiedAccount() && exists(path) && get(path).data.get('active', false) == true;
+    }
+
+    function validUpdate(fields) {
+      return platformAdmin() && request.resource.data.keys().hasOnly(fields)
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validSen(amount, minimum) {
+      return amount is int && amount >= minimum && amount <= 10000000;
+    }
+
+    function companyExists(companyId) {
+      return companyId is string && companyId.matches('^[a-z0-9-]{1,60}$')
+        && exists(/databases/$(database)/documents/companies/$(companyId));
+    }
+
+    match /platformAdmins/{uid} {
+      allow get: if verifiedAccount() && request.auth.uid == uid;
+    }
+
+    match /salesPlans/{planId} {
+      allow read: if platformAdmin();
+      allow create, update: if validUpdate(['name', 'priceSen', 'cycle', 'features', 'status', 'updatedBy', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 100
+        && validSen(request.resource.data.priceSen, 0)
+        && request.resource.data.cycle in ['monthly', 'annual']
+        && request.resource.data.status in ['draft', 'active', 'archived']
+        && request.resource.data.features is list && request.resource.data.features.size() <= 7
+        && request.resource.data.features.hasOnly(['attendance', 'leave', 'overtime', 'claims', 'tasks', 'kpi', 'payslips']);
+    }
+
+    match /salesSubscriptions/{companyId} {
+      function matchesPlan() {
+        let record = request.resource.data;
+        let plan = get(/databases/$(database)/documents/salesPlans/$(record.planId)).data;
+        return plan.status == 'active' && plan.name == record.planName && plan.priceSen == record.priceSen
+          && plan.cycle == record.cycle && plan.features == record.features;
+      }
+      function keepsExistingPlan() {
+        return resource != null && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['planId', 'planName', 'priceSen', 'cycle', 'features']);
+      }
+      allow read: if platformAdmin();
+      allow create, update: if validUpdate(['planId', 'planName', 'priceSen', 'cycle', 'features', 'status', 'endAt', 'updatedBy', 'updatedAt'])
+        && companyExists(companyId)
+        && request.resource.data.status in ['trial', 'active', 'suspended', 'expired']
+        && request.resource.data.endAt is timestamp && request.resource.data.planId is string
+        && request.resource.data.planId.matches('^[A-Za-z0-9_-]{1,60}$')
+        && (keepsExistingPlan() || matchesPlan());
+    }
+
+    match /salesPayments/{paymentId} {
+      allow read: if platformAdmin();
+      allow create: if validUpdate(['companyId', 'reference', 'amountSen', 'paidOn', 'updatedBy', 'updatedAt'])
+        && companyExists(request.resource.data.companyId)
+        && request.resource.data.reference is string
+        && request.resource.data.reference.matches('^[A-Z0-9][A-Z0-9_-]{0,59}$')
+        && paymentId == request.resource.data.companyId + '__' + request.resource.data.reference
+        && validSen(request.resource.data.amountSen, 1)
+        && request.resource.data.paidOn is string
+        && request.resource.data.paidOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     match /companies/{companyId} {
       function activeMember() {
         return request.auth != null && exists(memberPath())
@@ -29,6 +96,13 @@ service cloud.firestore {
         return productionCompany() && hasRole(['owner', 'hr']);
       }
 
+      function featureEnabled(feature) {
+        let path = /databases/$(database)/documents/salesSubscriptions/$(companyId);
+        let subscription = get(path);
+        return !exists(path) || (subscription.data.status in ['trial', 'active']
+          && subscription.data.endAt > request.time && feature in subscription.data.features);
+      }
+
       function ownAttendance(uid) {
         return request.auth != null && request.auth.uid == uid && hasRole(['employee']);
       }
@@ -45,7 +119,8 @@ service cloud.firestore {
         return /databases/$(database)/documents/companies/$(companyId)/attendance/$(uid)/shifts/$(shiftId);
       }
 
-      allow get: if hasRole(['owner', 'hr', 'employee']);
+      allow get: if hasRole(['owner', 'hr', 'employee']) || platformAdmin();
+      allow list: if platformAdmin();
 
       match /members/{uid} {
         allow get: if hasRole(['owner', 'hr', 'employee']) && request.auth.uid == uid;
@@ -63,7 +138,7 @@ service cloud.firestore {
 
         function openingShift() {
           let path = shiftPath(uid, request.resource.data.shiftId);
-          return request.resource.data.clockedIn && !exists(path)
+          return featureEnabled('attendance') && request.resource.data.clockedIn && !exists(path)
             && getAfter(path).data.clockInAt == request.time;
         }
 
@@ -84,7 +159,7 @@ service cloud.firestore {
           }
 
           allow read: if ownAttendance(uid) || ownerOrHr();
-          allow create: if ownAttendance(uid) && stateMatches(true)
+          allow create: if ownAttendance(uid) && featureEnabled('attendance') && stateMatches(true)
             && (!exists(statePath(uid)) || get(statePath(uid)).data.clockedIn == false)
             && request.resource.data.keys().hasOnly(['clockInAt', 'clockInSelfie'])
             && request.resource.data.clockInAt == request.time
@@ -100,6 +175,10 @@ service cloud.firestore {
       }
 
       match /staffRequests/{uid}/entries/{entry} {
+        function requestFeature(kind) {
+          return kind == 'cuti' ? 'leave' : (kind == 'ot' ? 'overtime' : 'claims');
+        }
+
         function own() {
           return request.auth != null && request.auth.uid == uid && hasRole(['employee']);
         }
@@ -108,6 +187,7 @@ service cloud.firestore {
         allow create: if own()
           && request.resource.data.keys().hasOnly(['kind', 'detail', 'amountSen', 'date', 'endDate', 'status', 'submittedAt', 'minutes'])
           && request.resource.data.kind in ['cuti', 'tuntutan', 'ot']
+          && featureEnabled(requestFeature(request.resource.data.kind))
           && request.resource.data.detail is string
           && request.resource.data.detail.size() > 0 && request.resource.data.detail.size() <= 200
           && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -126,7 +206,7 @@ service cloud.firestore {
               && request.resource.data.date == request.resource.data.endDate))))
           && request.resource.data.status == 'Menunggu'
           && request.resource.data.submittedAt == request.time;
-        allow update: if ownerOrHr() && resource.data.status == 'Menunggu'
+        allow update: if ownerOrHr() && featureEnabled(requestFeature(resource.data.kind)) && resource.data.status == 'Menunggu'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
           && request.resource.data.status in ['Diluluskan', 'Ditolak']
           && request.resource.data.reviewedAt == request.time;
@@ -157,14 +237,14 @@ service cloud.firestore {
 
         match /tasks/{task} {
           allow read: if employee() || managedEmployee();
-          allow create: if managedEmployee()
+          allow create: if managedEmployee() && featureEnabled('tasks')
             && request.resource.data.keys().hasOnly(['title', 'date', 'status', 'createdAt'])
             && validText(request.resource.data.title)
             && request.resource.data.date is string
             && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && request.resource.data.status == 'Baharu'
             && request.resource.data.createdAt == request.time;
-          allow update: if employee()
+          allow update: if employee() && featureEnabled('tasks')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'evidence', 'updatedAt'])
             && request.resource.data.updatedAt == request.time
             && ((resource.data.status == 'Baharu' && request.resource.data.status == 'Diterima'
@@ -181,14 +261,14 @@ service cloud.firestore {
               && boundedInt(request.resource.data.actual, 0, 1000000);
           }
           allow read: if employee() || managedEmployee();
-          allow create: if managedEmployee() && validKpi() && request.resource.data.createdAt == request.time;
-          allow update: if managedEmployee() && validKpi()
+          allow create: if managedEmployee() && featureEnabled('kpi') && validKpi() && request.resource.data.createdAt == request.time;
+          allow update: if managedEmployee() && featureEnabled('kpi') && validKpi()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actual']);
         }
 
         match /slips/{period} {
           allow read: if employee() || managedEmployee();
-          allow create: if managedEmployee()
+          allow create: if managedEmployee() && featureEnabled('payslips')
             && request.resource.data.keys().hasOnly(['period', 'grossSen', 'deductionsSen', 'createdAt'])
             && validPeriod(period) && period == request.resource.data.period
             && boundedInt(request.resource.data.grossSen, 1, 100000000)

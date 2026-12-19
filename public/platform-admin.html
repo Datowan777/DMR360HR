@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super Admin | DMR HR &amp; Payroll</title>
+  <link rel="stylesheet" href="uat-dashboard.css">
+  <script type="module" src="platform-admin.js"></script>
+</head>
+<body>
+<main class="dashboard">
+  <header class="brand"><a href="/akses-awan.html">DMR HR &amp; Payroll</a><span class="pill">Super Admin</span></header>
+  <h1>Pusat Kawalan DMR HR</h1>
+  <form id="admin-login" class="panel" method="post">
+    <label>Emel<input type="email" name="email" required autocomplete="username"></label>
+    <label>Kata laluan<input type="password" name="password" required autocomplete="current-password"></label>
+    <button disabled>Log masuk Super Admin</button>
+  </form>
+  <p id="admin-notice" role="status" aria-live="polite"></p>
+  <section id="admin-console" hidden>
+    <div class="uat-toolbar">
+      <button type="button" id="admin-refresh" class="secondary">Muat semula</button>
+      <button type="button" id="admin-logout" class="secondary">Log keluar</button>
+    </div>
+    <div class="admin-modules">
+      <section class="panel">
+        <h2>Pakej dan ciri</h2>
+        <form id="plan-form" method="post">
+          <label>Pakej untuk disunting<select name="existing"><option value="">Pakej baharu</option></select></label>
+          <label>Nama pakej<input name="name" required maxlength="100"></label>
+          <label>Harga setiap kitaran (RM)<input name="price" type="number" min="0" max="100000" step="0.01" required></label>
+          <label>Kitaran<select name="cycle"><option value="monthly">Bulanan</option><option value="annual">Tahunan</option></select></label>
+          <fieldset><legend>Ciri dalam pakej</legend><div id="plan-features"></div></fieldset>
+          <label>Status<select name="status"><option value="draft">Draf</option><option value="active">Aktif</option><option value="archived">Arkib</option></select></label>
+          <button>Simpan pakej</button>
+        </form>
+        <ul id="plans" class="records"></ul>
+      </section>
+      <section class="panel">
+        <h2>Syarikat dan langganan</h2>
+        <form id="subscription-form" method="post">
+          <label>Syarikat<select name="company" required></select></label>
+          <label>Pakej aktif<select name="plan" required></select></label>
+          <label>Status<select name="status"><option value="trial">Percubaan</option><option value="active">Aktif</option><option value="suspended">Digantung</option><option value="expired">Tamat</option></select></label>
+          <label>Tarikh tamat<input name="end" type="date" required></label>
+          <button>Simpan langganan</button>
+        </form>
+        <ul id="subscriptions" class="records"></ul>
+      </section>
+      <section class="panel">
+        <h2>Rekod bayaran</h2>
+        <form id="payment-form" method="post">
+          <label>Syarikat<select name="company" required></select></label>
+          <label>Rujukan transaksi<input name="reference" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,59}" required></label>
+          <label>Amaun (RM)<input name="amount" type="number" min="0.01" max="100000" step="0.01" required></label>
+          <label>Tarikh bayaran<input name="date" type="date" required></label>
+          <button>Rekod bayaran diterima</button>
+        </form>
+        <ul id="payments" class="records"></ul>
+      </section>
+    </div>
+  </section>
+</main>
+</body>
+</html>
