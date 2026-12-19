@@ -1,38 +1,156 @@
 <!doctype html>
 <html lang="ms">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>DMR HR &amp; Payroll</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="DMR Telco &amp; Network Digital Sdn. Bhd.">
+  <meta name="theme-color" content="#102642">
+  <meta name="description" content="DMR OneBiz menyatukan rekod pekerja, kehadiran, cuti, OT dan slip gaji dalam satu ruang kerja HR.">
+  <title>DMR OneBiz | Pengurusan HR &amp; Payroll</title>
+  <link rel="icon" type="image/png" href="/brand/dmrone360hr-192.png">
+  <link rel="apple-touch-icon" href="/brand/dmrone360hr-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
+  <link rel="stylesheet" href="/company-footer.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar">
-  <a class="brand" href="#ringkasan"><strong>DMR<span>.</span></strong><span>HR &amp; Payroll</span></a>
-  <p class="sidebar-label">RUANG KERJA DEMO</p>
-  <label class="select-label" for="company">Syarikat</label>
-  <select id="company"><option value="meridian">Meridian Niaga</option><option value="nusa">Nusa Digital</option></select>
-  <label class="select-label" for="role">Peranan simulasi</label>
-  <select id="role"><option value="hr">HR</option><option value="finance">Finance</option><option value="manager">Pengurus</option><option value="employee">Pekerja</option></select>
-  <nav aria-label="Modul">
-    <a href="#ringkasan">Ringkasan</a><a href="#pekerja">Pekerja</a><a href="#kehadiran">Kehadiran</a>
-    <a href="#timesheet">Lembaran masa</a><a href="#syif">Jadual syif</a>
-    <a href="#permohonan">Cuti</a><a href="#keluar-pejabat">Keluar pejabat</a><a href="#lebih-masa">Kerja lebih masa</a>
-    <a href="#tuntutan-wang">Tuntutan</a><a href="#payroll">Payroll</a><a href="#baucar">Baucar bayaran</a>
-    <a href="#pendahuluan">Pendahuluan gaji</a><a href="#laporan">Laporan &amp; audit</a>
-    <a href="#takwim">Takwim</a><a href="#hebahan">Hebahan</a><a href="#prestasi">Prestasi</a>
-    <a href="#organisasi">Organisasi</a><a href="#perjalanan-pekerja">Perjalanan pekerja</a>
-    <a href="#surat">Surat pekerja</a><a href="#pakej">Pakej</a><a href="/akses-awan.html">Dashboard Firebase UAT</a>
-  </nav>
-</aside>
-<main>
-  <header><span id="active-company"></span><span class="pill">UAT · Data rekaan</span></header>
-  <section id="view" aria-labelledby="title"></section>
-  <p id="notice" role="status"></p>
-</main>
-</div>
+  <a class="skip-link" href="#kandungan">Langkau ke kandungan</a>
+  <header class="site-header" id="atas">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="DMR OneBiz, halaman utama"><span class="mark" aria-hidden="true">D</span><span>DMR <strong>OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+      <nav aria-label="Navigasi utama">
+        <a href="#modul">Modul</a>
+        <a href="#mudah-alih">Mudah alih</a>
+        <a href="#akses">Akses syarikat</a>
+        <a href="/demo.html#pakej">Pakej</a>
+      </nav>
+      <a class="button header-login" href="/akses-awan.html">Log masuk <span class="arrow" aria-hidden="true"></span></a>
+    </div>
+  </header>
+  <main id="kandungan">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">Urus pekerja.<br><span>Mudahkan kerja HR.</span></h1>
+          <p>Kehadiran, cuti, kerja lebih masa dan slip gaji dalam satu ruang kerja untuk majikan dan pekerja.</p>
+          <div class="actions">
+            <a class="button primary" href="/demo.html">Cuba demo <span class="arrow" aria-hidden="true"></span></a>
+            <a class="button outline" href="#modul">Terokai modul</a>
+          </div>
+        </div>
+        <section class="product" aria-label="Pratonton dashboard dengan data contoh">
+          <div class="product-top">
+            <span class="product-brand"><span class="mini-mark" aria-hidden="true">D</span> DMR OneBiz</span>
+            <span class="sample">Data contoh</span>
+          </div>
+          <div class="preview-switch" aria-label="Pilih paparan dashboard" hidden>
+            <button type="button" data-view="admin" aria-pressed="true">Admin Syarikat</button>
+            <button type="button" data-view="staff" aria-pressed="false">Pekerja</button>
+          </div>
+          <div id="preview-admin" class="product-content">
+            <h2>Ringkasan hari ini</h2>
+            <div class="stat-grid">
+              <div><span>Pekerja aktif</span><strong>24</strong></div>
+              <div><span>Sudah Clock In</span><strong>20 <small>/ 24</small></strong></div>
+              <div><span>Kelulusan</span><strong>3</strong></div>
+            </div>
+            <div class="preview-card">
+              <div class="preview-card-title"><strong>Kehadiran minggu ini</strong><span>Bilangan pekerja</span></div>
+              <div class="chart" role="img" aria-label="Kehadiran Isnin 19, Selasa 21, Rabu 20, Khamis 23, Jumaat 20.">
+                <div><i class="bar monday"></i><span>Isn</span></div><div><i class="bar tuesday"></i><span>Sel</span></div>
+                <div><i class="bar wednesday"></i><span>Rab</span></div><div><i class="bar thursday"></i><span>Kha</span></div>
+                <div><i class="bar friday"></i><span>Jum</span></div>
+              </div>
+            </div>
+          </div>
+          <div id="preview-staff" class="product-content" hidden>
+            <h2>Ruang kerja pekerja</h2>
+            <div class="preview-card staff-shift">
+              <div class="preview-card-title"><strong>Kehadiran hari ini</strong><span>Syif 09:00–17:00</span></div>
+              <div class="clock-demo"><span>Clock In</span><span>Clock Out</span></div>
+            </div>
+            <ul class="staff-actions">
+              <li>Mohon cuti</li><li>Mohon OT</li><li>Arahan kerja</li><li>Slip gaji</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="modul" class="container features" aria-labelledby="module-title">
+      <div class="section-heading">
+        <h2 id="module-title">Modul untuk operasi harian</h2>
+        <p>Daripada daftar pekerja hingga semak kelulusan dan rekod gaji.</p>
+      </div>
+      <div class="feature-grid">
+        <article><h3>Direktori pekerja</h3><p>Daftar pekerja dan kemas kini nombor kakitangan, jawatan, jabatan serta status.</p></article>
+        <article><h3>Kehadiran dan jadual syif</h3><p>Rekod Clock In dan Clock Out dengan selfie. Majikan boleh menetapkan syif harian.</p></article>
+        <article><h3>Cuti, OT dan tuntutan</h3><p>Hantar permohonan dan semak keputusannya melalui ruang kerja yang sama.</p></article>
+        <article><h3>KPI dan arahan kerja</h3><p>Tetapkan sasaran, tugaskan kerja dan semak kemajuan pekerja.</p></article>
+        <article><h3>Slip gaji dan draf EA</h3><p>Terokai slip gaji simulasi, ringkasan tahunan dan draf EA untuk semakan.</p></article>
+        <article><h3>Langganan dan invois</h3><p>Urus pakej, akses modul dan rekod invois daripada panel Super Admin.</p></article>
+      </div>
+    </section>
+
+    <section id="mudah-alih" class="mobile-story" aria-labelledby="mobile-title">
+      <div class="container mobile-inner">
+        <figure class="mobile-photo">
+          <img src="/dmr-onebiz-mobile.webp" alt="Seorang pekerja memegang telefon dengan ilustrasi dashboard kehadiran DMR OneBiz" width="960" height="720" loading="lazy" decoding="async">
+          <figcaption>Ilustrasi penggunaan DMR OneBiz pada telefon</figcaption>
+        </figure>
+        <div class="mobile-copy">
+          <h2 id="mobile-title">Urus kerja harian <span>dari telefon.</span></h2>
+          <p>Pekerja boleh merekodkan kehadiran dengan selfie, memohon cuti dan OT serta menyemak slip gaji dalam ruang kerja DMR OneBiz.</p>
+          <div class="actions">
+            <a class="button header-login" href="/demo.html#kehadiran">Lihat demo kehadiran <span class="arrow" aria-hidden="true"></span></a>
+            <a class="button mobile-link" href="/akses-awan.html">Buka ruang kerja</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="akses" class="access" aria-labelledby="access-title">
+      <div class="container access-inner">
+        <div>
+          <h2 id="access-title">Satu ruang kerja untuk setiap syarikat</h2>
+          <p>Admin Syarikat menggunakan kod ruang kerja yang diberikan selepas persediaan akaun dan langganan.</p>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="/akses-awan.html">Log masuk DMR OneBiz</a>
+          <a class="button outline" href="/demo.html#pakej">Lihat cadangan pakej</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="company-footer landing-footer">
+    <div class="container footer-columns">
+      <div class="footer-intro">
+        <a class="wordmark" href="/"><span class="mark" aria-hidden="true">D</span><span>DMR <strong>OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+        <p>Ruang kerja HR untuk majikan dan pekerja.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Pautan produk">
+        <h2>Produk</h2>
+        <a href="#modul">Modul HR</a>
+        <a href="/demo.html">Cuba demo</a>
+        <a href="/demo.html#pakej">Cadangan pakej</a>
+        <a href="/akses-awan.html">Log masuk</a>
+      </nav>
+      <div>
+        <h2>Syarikat</h2>
+        <address class="company-address">
+      <strong>DMR TELCO &amp; NETWORK DIGITAL SDN. BHD.</strong>
+      <span class="company-number">SSM 202601015411 (1677508-A)</span>
+      <span>No. 237B, Tingkat 2, Jalan Bandar 13</span>
+      <span>Taman Melawati, 53100 Kuala Lumpur</span>
+      <span>E-mel <a href="mailto:info@dmronebizsyarikat.com">info@dmronebizsyarikat.com</a></span>
+    </address>
+      </div>
+    </div>
+    <div class="container footer-base">
+      <small>© 2026 DMR TELCO &amp; NETWORK DIGITAL SDN. BHD.</small>
+      <a href="#atas">Kembali ke atas ↑</a>
+    </div>
+  </footer>
 </body>
 </html>
