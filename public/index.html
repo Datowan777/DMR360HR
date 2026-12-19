@@ -1,38 +1,108 @@
 <!doctype html>
 <html lang="ms">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>DMR HR &amp; Payroll</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102642">
+  <meta name="description" content="DMR OneBiz menyatukan rekod pekerja, kehadiran, cuti, OT dan slip gaji dalam satu ruang kerja HR.">
+  <title>DMR OneBiz | Pengurusan HR &amp; Payroll</title>
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/landing.js" defer></script>
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar">
-  <a class="brand" href="#ringkasan"><strong>DMR<span>.</span></strong><span>HR &amp; Payroll</span></a>
-  <p class="sidebar-label">RUANG KERJA DEMO</p>
-  <label class="select-label" for="company">Syarikat</label>
-  <select id="company"><option value="meridian">Meridian Niaga</option><option value="nusa">Nusa Digital</option></select>
-  <label class="select-label" for="role">Peranan simulasi</label>
-  <select id="role"><option value="hr">HR</option><option value="finance">Finance</option><option value="manager">Pengurus</option><option value="employee">Pekerja</option></select>
-  <nav aria-label="Modul">
-    <a href="#ringkasan">Ringkasan</a><a href="#pekerja">Pekerja</a><a href="#kehadiran">Kehadiran</a>
-    <a href="#timesheet">Lembaran masa</a><a href="#syif">Jadual syif</a>
-    <a href="#permohonan">Cuti</a><a href="#keluar-pejabat">Keluar pejabat</a><a href="#lebih-masa">Kerja lebih masa</a>
-    <a href="#tuntutan-wang">Tuntutan</a><a href="#payroll">Payroll</a><a href="#baucar">Baucar bayaran</a>
-    <a href="#pendahuluan">Pendahuluan gaji</a><a href="#laporan">Laporan &amp; audit</a>
-    <a href="#takwim">Takwim</a><a href="#hebahan">Hebahan</a><a href="#prestasi">Prestasi</a>
-    <a href="#organisasi">Organisasi</a><a href="#perjalanan-pekerja">Perjalanan pekerja</a>
-    <a href="#surat">Surat pekerja</a><a href="#pakej">Pakej</a><a href="/akses-awan.html">Dashboard Firebase UAT</a>
-  </nav>
-</aside>
-<main>
-  <header><span id="active-company"></span><span class="pill">UAT · Data rekaan</span></header>
-  <section id="view" aria-labelledby="title"></section>
-  <p id="notice" role="status"></p>
-</main>
-</div>
+  <a class="skip-link" href="#kandungan">Langkau ke kandungan</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="DMR OneBiz, halaman utama"><span class="mark" aria-hidden="true">D</span><span>DMR <strong>OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+      <nav aria-label="Navigasi utama">
+        <a href="#modul">Modul</a>
+        <a href="#akses">Akses syarikat</a>
+        <a href="/demo.html#pakej">Pakej</a>
+      </nav>
+      <a class="button header-login" href="/akses-awan.html">Log masuk <span class="arrow" aria-hidden="true"></span></a>
+    </div>
+  </header>
+  <main id="kandungan">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">Urus pekerja.<br><span>Mudahkan kerja HR.</span></h1>
+          <p>Kehadiran, cuti, kerja lebih masa dan slip gaji dalam satu ruang kerja untuk majikan dan pekerja.</p>
+          <div class="actions">
+            <a class="button primary" href="/demo.html">Cuba demo <span class="arrow" aria-hidden="true"></span></a>
+            <a class="button outline" href="#modul">Terokai modul</a>
+          </div>
+        </div>
+        <section class="product" aria-label="Pratonton dashboard dengan data contoh">
+          <div class="product-top">
+            <span class="product-brand"><span class="mini-mark" aria-hidden="true">D</span> DMR OneBiz</span>
+            <span class="sample">Data contoh</span>
+          </div>
+          <div class="preview-switch" aria-label="Pilih paparan dashboard" hidden>
+            <button type="button" data-view="admin" aria-pressed="true">Admin Syarikat</button>
+            <button type="button" data-view="staff" aria-pressed="false">Pekerja</button>
+          </div>
+          <div id="preview-admin" class="product-content">
+            <h2>Ringkasan hari ini</h2>
+            <div class="stat-grid">
+              <div><span>Pekerja aktif</span><strong>24</strong></div>
+              <div><span>Sudah Clock In</span><strong>20 <small>/ 24</small></strong></div>
+              <div><span>Kelulusan</span><strong>3</strong></div>
+            </div>
+            <div class="preview-card">
+              <div class="preview-card-title"><strong>Kehadiran minggu ini</strong><span>Bilangan pekerja</span></div>
+              <div class="chart" role="img" aria-label="Kehadiran Isnin 19, Selasa 21, Rabu 20, Khamis 23, Jumaat 20.">
+                <div><i class="bar monday"></i><span>Isn</span></div><div><i class="bar tuesday"></i><span>Sel</span></div>
+                <div><i class="bar wednesday"></i><span>Rab</span></div><div><i class="bar thursday"></i><span>Kha</span></div>
+                <div><i class="bar friday"></i><span>Jum</span></div>
+              </div>
+            </div>
+          </div>
+          <div id="preview-staff" class="product-content" hidden>
+            <h2>Ruang kerja pekerja</h2>
+            <div class="preview-card staff-shift">
+              <div class="preview-card-title"><strong>Kehadiran hari ini</strong><span>Syif 09:00–17:00</span></div>
+              <div class="clock-demo"><span>Clock In</span><span>Clock Out</span></div>
+            </div>
+            <ul class="staff-actions">
+              <li>Mohon cuti</li><li>Mohon OT</li><li>Arahan kerja</li><li>Slip gaji</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="modul" class="container features" aria-labelledby="module-title">
+      <div class="section-heading">
+        <h2 id="module-title">Modul untuk operasi harian</h2>
+        <p>Daripada daftar pekerja hingga semak kelulusan dan rekod gaji.</p>
+      </div>
+      <div class="feature-grid">
+        <article><h3>Direktori pekerja</h3><p>Daftar pekerja dan kemas kini nombor kakitangan, jawatan, jabatan serta status.</p></article>
+        <article><h3>Kehadiran dan jadual syif</h3><p>Rekod Clock In dan Clock Out dengan selfie. Majikan boleh menetapkan syif harian.</p></article>
+        <article><h3>Cuti, OT dan tuntutan</h3><p>Hantar permohonan dan semak keputusannya melalui ruang kerja yang sama.</p></article>
+        <article><h3>KPI dan arahan kerja</h3><p>Tetapkan sasaran, tugaskan kerja dan semak kemajuan pekerja.</p></article>
+        <article><h3>Slip gaji dan draf EA</h3><p>Terokai slip gaji simulasi, ringkasan tahunan dan draf EA untuk semakan.</p></article>
+        <article><h3>Langganan dan invois</h3><p>Urus pakej, akses modul dan rekod invois daripada panel Super Admin.</p></article>
+      </div>
+    </section>
+
+    <section id="akses" class="access" aria-labelledby="access-title">
+      <div class="container access-inner">
+        <div>
+          <h2 id="access-title">Satu ruang kerja untuk setiap syarikat</h2>
+          <p>Admin Syarikat menggunakan kod ruang kerja yang diberikan selepas persediaan akaun dan langganan.</p>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="/akses-awan.html">Log masuk DMR OneBiz</a>
+          <a class="button outline" href="/demo.html#pakej">Lihat cadangan pakej</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="container footer">
+    <a class="wordmark" href="/"><span class="mark" aria-hidden="true">D</span><span>DMR <strong>OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+    <nav aria-label="Pautan kaki halaman"><a href="/demo.html">Demo</a><a href="/akses-awan.html">Log masuk</a></nav>
+  </footer>
 </body>
 </html>
