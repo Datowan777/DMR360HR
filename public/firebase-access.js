@@ -34,7 +34,17 @@ function authRequest(operation, apiKey, body, request) {
 export async function signInUat(apiKey, email, password, request = fetch) {
   const response = await authRequest('signInWithPassword', apiKey,
     { email, password, returnSecureToken: true }, request);
-  if (!response.ok) throw new Error('Log masuk Firebase gagal.');
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    const code = failure?.error?.message?.split(' : ')[0];
+    if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD', 'EMAIL_NOT_FOUND'].includes(code)) {
+      throw new Error('E-mel atau kata laluan tidak sepadan. Semak semula, atau tekan Tetapkan semula kata laluan.');
+    }
+    if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER' || response.status === 429) {
+      throw new Error('Terlalu banyak percubaan log masuk. Tunggu sebentar sebelum cuba lagi.');
+    }
+    throw new Error('Log masuk Firebase gagal. Cuba semula atau hubungi pentadbir jika masalah berterusan.');
+  }
   const { idToken, localId } = await response.json();
   if (typeof idToken !== 'string' || !idToken || typeof localId !== 'string' || !localId) throw new Error('Sesi Firebase tidak sah.');
   return { idToken, uid: localId };
