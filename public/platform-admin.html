@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Super Admin | DMR HR &amp; Payroll</title>
   <link rel="stylesheet" href="uat-dashboard.css">
+  <link rel="stylesheet" href="platform-admin.css">
   <script type="module" src="platform-admin.js"></script>
 </head>
 <body>
-<main class="dashboard">
+<main class="dashboard platform">
   <header class="brand"><a href="/akses-awan.html">DMR HR &amp; Payroll</a><span class="pill">Super Admin</span></header>
   <h1>Pusat Kawalan DMR HR</h1>
   <form id="admin-login" class="panel" method="post">
@@ -18,12 +19,59 @@
   </form>
   <p id="admin-notice" role="status" aria-live="polite"></p>
   <section id="admin-console" hidden>
-    <div class="uat-toolbar">
-      <button type="button" id="admin-refresh" class="secondary">Muat semula</button>
-      <button type="button" id="admin-logout" class="secondary">Log keluar</button>
+    <div class="platform-toolbar">
+      <nav aria-label="Bahagian Super Admin">
+        <button type="button" data-admin-view="overview" aria-pressed="true">Ringkasan</button>
+        <button type="button" data-admin-view="subscriptions" aria-pressed="false">Langganan</button>
+        <button type="button" data-admin-view="plans" aria-pressed="false">Pakej dan ciri</button>
+        <button type="button" data-admin-view="payments" aria-pressed="false">Bayaran</button>
+      </nav>
+      <div class="uat-toolbar">
+        <button type="button" id="admin-refresh" class="secondary">Muat semula</button>
+        <button type="button" id="admin-logout" class="secondary">Log keluar</button>
+      </div>
     </div>
-    <div class="admin-modules">
-      <section class="panel">
+    <section id="admin-overview" aria-label="Ringkasan langganan">
+      <label class="company-filter">Syarikat<select id="overview-company"></select></label>
+      <div id="overview-company-details" hidden>
+        <p id="subscription-warning" class="subscription-warning" hidden></p>
+        <div class="billing-overview">
+          <section class="panel">
+            <div class="billing-heading">
+              <h2>Butiran langganan</h2>
+              <span class="pill" id="overview-status"></span>
+            </div>
+            <dl class="billing-details">
+              <dt>Pakej</dt><dd id="overview-plan"></dd>
+              <dt>Harga setiap kitaran</dt><dd id="overview-price"></dd>
+              <dt>Kitaran bil</dt><dd id="overview-cycle"></dd>
+              <dt>Tarikh tamat</dt><dd id="overview-end"></dd>
+              <dt>Jumlah bayaran direkod</dt><dd id="overview-total"></dd>
+            </dl>
+            <button type="button" id="edit-company-subscription" class="secondary">Urus langganan</button>
+          </section>
+          <section class="panel">
+            <h2>Akses ciri</h2>
+            <ul id="overview-features" class="records access-list"></ul>
+          </section>
+        </div>
+        <section class="panel">
+          <div class="billing-heading">
+            <h2>Sejarah bayaran</h2>
+            <button type="button" id="record-company-payment" class="secondary">Tambah rekod bayaran</button>
+          </div>
+          <p id="overview-no-payments" hidden>Belum ada rekod bayaran untuk syarikat ini.</p>
+          <div id="overview-payment-table" class="billing-table" role="region" aria-label="Jadual sejarah bayaran" tabindex="0" hidden>
+            <table>
+              <thead><tr><th scope="col">Tarikh bayaran</th><th scope="col">Rujukan</th><th scope="col">Amaun</th></tr></thead>
+              <tbody id="overview-payments"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+    <div class="admin-editors">
+      <section class="panel" id="admin-plans" hidden>
         <h2>Pakej dan ciri</h2>
         <form id="plan-form" method="post">
           <label>Pakej untuk disunting<select name="existing"><option value="">Pakej baharu</option></select></label>
@@ -36,7 +84,7 @@
         </form>
         <ul id="plans" class="records"></ul>
       </section>
-      <section class="panel">
+      <section class="panel" id="admin-subscriptions" hidden>
         <h2>Syarikat dan langganan</h2>
         <form id="subscription-form" method="post">
           <label>Syarikat<select name="company" required></select></label>
@@ -47,7 +95,7 @@
         </form>
         <ul id="subscriptions" class="records"></ul>
       </section>
-      <section class="panel">
+      <section class="panel" id="admin-payments" hidden>
         <h2>Rekod bayaran</h2>
         <form id="payment-form" method="post">
           <label>Syarikat<select name="company" required></select></label>
