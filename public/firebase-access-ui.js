@@ -129,11 +129,7 @@ function showYearlySummary(rows) {
     const totals = [
       ['Bilangan slip', String(count)],
       ['Gaji kasar', money.format(gross / 100)],
-      ...Object.entries({
-      epfEmployeeSen: 'KWSP pekerja', epfEmployerSen: 'KWSP majikan', sipEmployeeSen: 'SIP pekerja',
-      sipEmployerSen: 'SIP majikan', advanceSen: 'Potongan pendahuluan', otherSen: 'Potongan lain'
-    }).flatMap(([key, label]) => fields[key] ? [[label, money.format(Number(fields[key].integerValue) / 100)]] : []),
-    ['Jumlah potongan', money.format(deductions / 100)],
+      ['Jumlah potongan', money.format(deductions / 100)],
       ['Gaji bersih', money.format((gross - deductions) / 100)]
     ];
     eaForm.dataset.gross = String(gross);
@@ -860,7 +856,11 @@ function renderSlip(context, fields, uid) {
     ...(context.role === 'employee' ? [] : [['Pekerja', staffPicker.selectedOptions[0].textContent]]),
     ['Tempoh gaji', fields.period.stringValue],
     ['Gaji kasar', money.format(gross / 100)],
-    ['Potongan', money.format(deductions / 100)],
+    ...Object.entries({
+      epfEmployeeSen: 'KWSP pekerja', epfEmployerSen: 'KWSP majikan', sipEmployeeSen: 'SIP pekerja',
+      sipEmployerSen: 'SIP majikan', advanceSen: 'Potongan pendahuluan', otherSen: 'Potongan lain'
+    }).flatMap(([key, label]) => fields[key] ? [[label, money.format(Number(fields[key].integerValue) / 100)]] : []),
+    ['Jumlah potongan', money.format(deductions / 100)],
     ['Gaji bersih', money.format((gross - deductions) / 100)]
   ];
   if (!selected(context, uid)) return;
