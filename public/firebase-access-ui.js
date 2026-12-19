@@ -15,7 +15,9 @@ const companyPicker = ui('company');
 const staffPicker = ui('staff');
 const scheduleForm = ui('schedule-form');
 const employeeProfile = ui('employee-profile-form');
-const inviteCompany = new URL(location.href).searchParams.get('jemputan');
+const loginParams = new URL(location.href).searchParams;
+const inviteCompany = loginParams.get('jemputan');
+const validWorkspaceCode = /^[a-z0-9][a-z0-9-]{2,59}$/;
 const registerEmployee = ui('register-employee');
 const eaForm = ui('ea-draft');
 const approvalFilter = ui('approval-filter');
@@ -26,7 +28,13 @@ const preview = ui('camera-photo');
 const clockIn = ui('clock-in');
 const clockOut = ui('clock-out');
 const notice = message => { ui('notice').textContent = message; };
-const time = new Intl.DateTimeFormat('ms-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' });
+const malaysiaTime = 'Asia/Kuala_Lumpur';
+const time = new Intl.DateTimeFormat('ms-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone: malaysiaTime });
+const dateKey = new Intl.DateTimeFormat('sv-SE', { timeZone: malaysiaTime });
+const longDate = new Intl.DateTimeFormat('ms-MY', { dateStyle: 'full', timeZone: malaysiaTime });
+const clockTime = new Intl.DateTimeFormat('ms-MY', {
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: malaysiaTime
+});
 const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR' });
 let environment;
 let apiKey;
@@ -179,7 +187,16 @@ async function showSchedule(context, uid) {
       return entry;
     }));
     if (!rows.length) list.append(node('li', 'Tiada jadual syif.'));
-    if (employee) ui('employee-schedule').hidden = false;
+    if (employee) {
+      ui('employee-schedule').hidden = false;
+      const today = dateKey.format(new Date());
+      const schedule = rows.find(({ fields }) => fields.date.stringValue === today)?.fields;
+      if (schedule) {
+        const label = ui('attendance-schedule');
+        label.textContent = 'Syif ' + schedule.start.stringValue + '–' + schedule.end.stringValue + ' MYT';
+        label.hidden = false;
+      }
+    }
     else {
       ui('schedule-hint').textContent = 'Tetapkan waktu syif untuk hari yang sama, mengikut waktu Malaysia.';
       scheduleForm.hidden = false;
@@ -250,7 +267,7 @@ async function refresh() {
     ui('environment-label').textContent = environment.production
       ? (company === 'sherwanis-simulasi' ? 'Production · Data simulasi' : 'Production')
       : 'UAT · Data simulasi';
-    notice('Akses dibenarkan: ' + record.name);
+    notice(role === 'employee' ? '' : 'Akses dibenarkan: ' + record.name);
     ui('requests-title').textContent = role === 'employee' ? 'Sejarah permohonan' : 'Kelulusan';
     if (role === 'employee') {
       ui('approval-hint').hidden = true;
@@ -266,10 +283,30 @@ async function showEmployee(context) {
   const attendance = await readAttendance(context.company, context.session);
   if (!current(context)) return;
   context.state = attendance.state;
-  const inShift = context.state?.fields.clockedIn.booleanValue === true;
-  const last = attendance.shifts[0]?.fields;
-  const marker = last && (inShift ? last.clockInAt : last.clockOutAt);
-  ui('attendance-status').textContent = (inShift ? 'Sedang bekerja' : 'Di luar syif') + (marker ? ' · ' + labelTime(marker) : '');
+  const inShift = context.state?.fields.clockedIn?.booleanValue === true;
+  const now = new Date();
+  const today = dateKey.format(now);
+  const todaysShift = attendance.shifts.find(({ fields }) =>
+    [fields.clockInAt, fields.clockOutAt].some(field =>
+      field?.timestampValue && dateKey.format(new Date(field.timestampValue)) === today));
+  const activeShift = inShift && attendance.shifts.find(row =>
+    row.name.split('/').at(-1) === context.state.fields.shiftId?.stringValue);
+  const displayShift = (activeShift || todaysShift)?.fields;
+  const displayTime = field => {
+    if (!field?.timestampValue) return '—';
+    const stamp = new Date(field.timestampValue);
+    return dateKey.format(stamp) === today ? clockTime.format(stamp) : labelTime(field);
+  };
+  const date = ui('attendance-date');
+  date.dateTime = today;
+  date.textContent = longDate.format(now);
+  ui('attendance-schedule').hidden = true;
+  const status = ui('attendance-status');
+  status.dataset.state = inShift ? 'working' : displayShift ? 'complete' : 'pending';
+  status.textContent = inShift ? 'Sedang bekerja' : displayShift ? 'Syif selesai' : 'Belum Clock In';
+  ui('attendance-in').textContent = displayTime(displayShift?.clockInAt);
+  ui('attendance-out').textContent = displayTime(displayShift?.clockOutAt);
+  ui('attendance-guide').textContent = 'Ambil selfie dengan kamera depan untuk ' + expectedClockAction(context) + '.';
   clockIn.disabled = inShift;
   clockOut.disabled = !inShift;
   ui('shifts').replaceChildren(...attendance.shifts.map(({ fields }) =>
@@ -280,6 +317,10 @@ async function showEmployee(context) {
   await Promise.all([showRequests(context, context.session.uid), showWorkspace(context, context.session.uid),
     environment.production && showSchedule(context, context.session.uid)]);
 }
+
+document.querySelector('.attendance-history-link').onclick = () => {
+  ui('attendance-history').open = true;
+};
 
 function loadEmployeeProfile() {
   const fields = view?.staffRecords?.get(employeeProfile.elements.existing.value)?.fields;
@@ -712,9 +753,12 @@ try {
     ui('workspace-code-label').hidden = false;
     document.title = 'Dashboard Production | DMR HR & Payroll';
     ui('heading').textContent = 'Log masuk DMR HR Production';
-    if (/^[a-z0-9][a-z0-9-]{2,59}$/.test(inviteCompany ?? '')) {
+    if (validWorkspaceCode.test(inviteCompany ?? '')) {
       signIn.elements.workspaceCode.value = inviteCompany;
       signIn.elements.workspaceCode.readOnly = true;
+    } else {
+      const requestedWorkspace = (loginParams.get('ruang-kerja') ?? '').trim().toLowerCase();
+      if (validWorkspaceCode.test(requestedWorkspace)) signIn.elements.workspaceCode.value = requestedWorkspace;
     }
     registerEmployee.hidden = false;
   }
@@ -731,10 +775,15 @@ signIn.onsubmit = async event => {
   button.disabled = true;
   pendingVerification = undefined;
   verificationButton.hidden = true;
-  const { email, password, workspaceCode } = Object.fromEntries(new FormData(signIn));
+  const { email, password, workspaceCode: rawWorkspace } = Object.fromEntries(new FormData(signIn));
+  const workspaceCode = rawWorkspace.trim().toLowerCase();
+  notice('Menyemak log masuk…');
   signIn.elements.password.value = '';
   registerEmployee.disabled = true;
   try {
+    if (environment.production && workspaceCode && !validWorkspaceCode.test(workspaceCode)) {
+      throw new Error('Semak kod ruang kerja. Gunakan huruf, angka dan tanda sempang, seperti sherwanis-simulasi.');
+    }
     if (event.submitter === registerEmployee) {
       if (!environment.production || registerEmployee.hidden) return;
       if (!workspaceCode) throw new Error('Masukkan kod ruang kerja daripada majikan.');
