@@ -71,11 +71,21 @@
       </form>
       </section>
     </section>
+    <nav id="management-nav" class="panel" aria-labelledby="management-nav-title" hidden>
+      <h2 id="management-nav-title">Pentadbiran</h2>
+      <div class="management-links">
+        <a href="#management">Pekerja</a>
+        <a href="#requests">Kelulusan</a>
+        <a href="#management-attendance">Kehadiran</a>
+        <a href="#yearly-form">Borang Tahunan</a>
+        <a href="#management-payments">Bayaran</a>
+        <a href="#management-settings">Tetapan Sistem</a>
+      </div>
+    </nav>
     <section id="management" class="panel" hidden>
-      <h2>Pekerja dan kehadiran</h2>
+      <h2>Pekerja</h2>
       <label>Pekerja<select id="staff"></select></label>
-      <p id="staff-attendance"></p>
-      <div id="manage-workspace" hidden>
+      <div id="manage-workspace" class="management-workspace" hidden>
         <div class="admin-modules">
           <section><h3>Arahan kerja</h3>
             <form id="task-form" method="post">
@@ -95,22 +105,51 @@
             </form>
             <ul id="admin-kpi-list" class="records"></ul>
           </section>
-          <section><h3>Slip gaji simulasi</h3>
-            <form id="slip-form" method="post">
-              <label>Bulan gaji<input type="month" name="period" required></label>
-              <label>Gaji kasar (RM)<input type="number" name="gross" min="0.01" max="1000000" step="0.01" required></label>
-              <label>Potongan (RM)<input type="number" name="deductions" min="0" max="1000000" step="0.01" required></label>
-              <button type="submit">Terbitkan slip UAT</button>
-            </form>
-            <ul id="admin-slip-list" class="records"></ul>
-          </section>
         </div>
       </div>
     </section>
     <section id="requests" class="panel" hidden>
-      <h2>Sejarah permohonan</h2>
+      <h2 id="requests-title">Sejarah permohonan</h2>
+      <p id="approval-hint" hidden>Pilih pekerja untuk menyemak permohonan cuti, OT dan tuntutan.</p>
       <ul id="request-list" class="records"></ul>
       <button type="button" id="more-requests" class="secondary" hidden>Papar lagi</button>
+    </section>
+    <section id="management-attendance" class="panel" hidden>
+      <h2>Kehadiran</h2>
+      <p id="staff-attendance"></p>
+      <a href="#management">Tukar pekerja</a>
+    </section>
+    <section id="yearly-form" class="panel" hidden>
+      <h2>Borang Tahunan</h2>
+      <p>Ringkasan slip gaji simulasi untuk semakan dalaman.</p>
+      <p id="yearly-notice" role="status">Pilih pekerja untuk melihat ringkasan.</p>
+      <div id="yearly-result" hidden>
+        <label>Tahun<select id="yearly-year"></select></label>
+        <dl id="yearly-totals"></dl>
+      </div>
+      <a href="#management">Tukar pekerja</a>
+    </section>
+    <section id="management-payments" class="panel" hidden>
+      <h2>Bayaran</h2>
+      <p id="payment-hint">Pilih pekerja untuk mengurus slip gaji simulasi.</p>
+      <div id="payment-workspace" hidden>
+        <form id="slip-form" method="post">
+          <label>Bulan gaji<input type="month" name="period" required></label>
+          <label>Gaji kasar (RM)<input type="number" name="gross" min="0.01" max="1000000" step="0.01" required></label>
+          <label>Potongan (RM)<input type="number" name="deductions" min="0" max="1000000" step="0.01" required></label>
+          <button type="submit">Terbitkan slip simulasi</button>
+        </form>
+        <ul id="admin-slip-list" class="records"></ul>
+      </div>
+      <a href="#management">Tukar pekerja</a>
+    </section>
+    <section id="management-settings" class="panel" hidden>
+      <h2>Tetapan Sistem</h2>
+      <dl>
+        <dt>Syarikat</dt><dd id="settings-company"></dd>
+        <dt>Peranan</dt><dd id="settings-role"></dd>
+      </dl>
+      <a id="settings-subscription" href="/platform-admin.html" hidden>Urus pakej, langganan dan bayaran di Super Admin</a>
     </section>
   </section>
   <dialog id="payslip" aria-labelledby="payslip-title">
