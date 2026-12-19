@@ -208,6 +208,11 @@ service cloud.firestore {
           (platformAdmin() && !exists(/databases/$(database)/documents/companies/$(companyId))
             && getAfter(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == uid
             && validMember(request.resource.data, 'owner') && request.resource.data.active)
+          || (ownerOrHr() && validMember(request.resource.data, 'employee')
+            && request.resource.data.active
+            && exists(invitePath(request.resource.data.email))
+            && !existsAfter(invitePath(request.resource.data.email))
+            && get(invitePath(request.resource.data.email)).data.direct == true)
           || acceptsInvite(uid, request.resource.data)
         );
         allow update: if ownerOrHr() && resource.data.role == 'employee'

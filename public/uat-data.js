@@ -155,6 +155,19 @@ export function saveEmployeeInvite(company, session, email, profile, previous) {
     'updatedAt', previous ? { updateTime: previous.updateTime } : { exists: false })]);
 }
 
+export function activateRegisteredEmployee(company, session, uid, email, profile) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('Akaun pekerja tidak sah.');
+  const path = invitationPath(company, email);
+  const fields = Object.fromEntries(employeeProfileKeys.map(key => [key, value(profile[key])]));
+  return commit(session, [
+    write(companyPath(company) + '/members/' + uid, {
+      ...fields, email: value(email.trim().toLowerCase()), role: value('employee'),
+      active: { booleanValue: true }, baseSalarySen: integer(profile.baseSalarySen), updatedBy: value(session.uid)
+    }, 'updatedAt', { exists: false }),
+    { delete: documents() + '/' + path, currentDocument: { exists: true } }
+  ]);
+}
+
 export function cancelEmployeeInvite(company, session, email, invite) {
   return commit(session, [{ delete: documents() + '/' + invitationPath(company, email),
     currentDocument: { updateTime: invite.updateTime } }]);

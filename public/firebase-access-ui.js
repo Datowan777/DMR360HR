@@ -1,7 +1,7 @@
 import { monthlyPayroll, ringgitToSen } from './payroll-calculator.js';
 import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, registerEmployeeAccount, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
-  acceptEmployeeInvite, advanceTask, cancelEmployeeInvite, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
+  acceptEmployeeInvite, activateRegisteredEmployee, advanceTask, cancelEmployeeInvite, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
   listEmployeeInvites, listMembers, listRequests, listScheduledShifts, listWorkspace, publishSlip, readAttendance, recordAttendance,
   saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift,
   reviewRequest, submitRequest, updateKpi
@@ -407,12 +407,17 @@ employeeProfile.onsubmit = async event => {
       if (input.initialPassword) {
         try {
           const account = await registerEmployeeAccount(apiKey, email, input.initialPassword);
-          await sendVerificationEmail(apiKey, account);
-          if (current(context)) status.textContent = 'Pekerja dan akaun didaftarkan. E-mel pengesahan dihantar.';
+          await activateRegisteredEmployee(context.company, context.session, account.uid, email, profile);
+          if (!current(context)) return;
+          await refresh();
+          if (session === context.session && view?.company === context.company) {
+            status.textContent = 'Akaun pekerja aktif. Pekerja boleh log masuk dengan e-mel dan kata laluan melalui Log masuk pekerja.';
+          }
+          return;
         } catch (error) {
           if (current(context)) status.textContent = error.code === 'EMAIL_EXISTS'
-            ? 'Rekod syarikat disimpan. Akaun sedia ada dikekalkan. Pekerja boleh log masuk untuk mengaktifkan akses.'
-            : 'Rekod syarikat disimpan. Pekerja boleh buka Log Masuk untuk menetapkan kata laluan atau meminta pengesahan e-mel.';
+            ? 'Alamat ini mempunyai akaun sedia ada. Pautkan melalui aliran pengesahan akaun sedia ada.'
+            : 'Rekod pendaftaran disimpan, tetapi akses belum diaktifkan. Semak status sebelum mencuba lagi.';
         }
       }
       if (current(context)) await showEmployeeInvites(context);

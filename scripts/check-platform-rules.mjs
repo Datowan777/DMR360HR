@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { monthlyPayroll, ringgitToSen } from '../public/payroll-calculator.js';
 import { configureFirebase } from '../public/firebase-access.js';
 import { featureArray, integer, isPlatformAdmin, listPlatformRecords, provisionCompany, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
-import { acceptEmployeeInvite, cancelEmployeeInvite, getMembership, listEmployeeInvites, listMembers, listScheduledShifts, listWorkspace, publishSlip, saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
+import { activateRegisteredEmployee, advanceTask, createKpi, createTask, listRequests, reviewRequest, updateKpi, acceptEmployeeInvite, cancelEmployeeInvite, getMembership, listEmployeeInvites, listMembers, listScheduledShifts, listWorkspace, publishSlip, saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
 
 const project = 'dmr360-hr-production';
 const company = 'sherwanis-simulasi';
@@ -194,3 +194,43 @@ await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, { ...em
 assert.equal((await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid)).fields.email.stringValue, customerEmployee.email);
 assert.equal(await getMembership(customer, customerEmployee), null);
 console.log('PASS: company onboarding, subscription gate, employee directory and tenant isolation.');
+
+const newWorker = await account('new-worker', false);
+const allFeatures = ['attendance', 'leave', 'overtime', 'claims', 'tasks', 'kpi', 'payslips'];
+const fullPlan = { ...plan, name: string('HR Simulasi Lengkap'), features: featureArray(allFeatures) };
+await savePlatformRecord(admin, 'salesPlans/hr-complete', fullPlan);
+const previousSimulation = (await listPlatformRecords(admin, 'salesSubscriptions')).find(record => record.name.endsWith('/' + company));
+await savePlatformRecord(admin, 'salesSubscriptions/' + company, {
+  ...subscription, planId: string('hr-complete'), planName: fullPlan.name, features: fullPlan.features
+}, previousSimulation);
+
+await saveEmployeeInvite(company, owner, newWorker.email, employee);
+await assert.rejects(activateRegisteredEmployee(company, worker, newWorker.uid, newWorker.email, employee), /ditolak/);
+await activateRegisteredEmployee(company, owner, newWorker.uid, newWorker.email, employee);
+assert.equal(await getMembership(company, newWorker), 'employee');
+assert.equal(await getMembership(customer, newWorker), null);
+assert.equal((await listEmployeeInvites(company, owner)).some(record => record.name.endsWith('/' + newWorker.email)), false);
+
+await submitRequest(company, newWorker, leave);
+await submitRequest(company, newWorker, { ...leave, kind: 'ot', minutes: 60 });
+await submitRequest(company, newWorker, { ...leave, kind: 'tuntutan', amountSen: 4500 });
+const submitted = await listRequests(company, owner, newWorker.uid);
+assert.equal(submitted.length, 3);
+for (const entry of submitted) await reviewRequest(owner, entry, 'Diluluskan');
+assert.ok((await listRequests(company, newWorker, newWorker.uid)).every(entry => entry.fields.status.stringValue === 'Diluluskan'));
+await createTask(company, owner, newWorker.uid, { title: 'Ujian arahan kerja', date: leave.date });
+let [task] = await listWorkspace(company, newWorker, newWorker.uid, 'tasks');
+await advanceTask(newWorker, task);
+[task] = await listWorkspace(company, newWorker, newWorker.uid, 'tasks');
+assert.equal(task.fields.status.stringValue, 'Diterima');
+await advanceTask(newWorker, task, 'Selesai dalam simulasi');
+assert.equal((await listWorkspace(company, owner, newWorker.uid, 'tasks'))[0].fields.status.stringValue, 'Siap');
+await createKpi(company, owner, newWorker.uid, { title: 'Ujian KPI', period: '2026-12', target: 10, actual: 0 });
+const [kpi] = await listWorkspace(company, newWorker, newWorker.uid, 'kpis');
+await assert.rejects(updateKpi(newWorker, kpi, 5), /ditolak/);
+await updateKpi(owner, kpi, 5);
+assert.equal((await listWorkspace(company, newWorker, newWorker.uid, 'kpis'))[0].fields.actual.integerValue, '5');
+await publishSlip(company, owner, newWorker.uid, payroll);
+assert.equal((await listWorkspace(company, newWorker, newWorker.uid, 'slips'))[0].fields.grossSen.integerValue, '260000');
+await assert.rejects(listWorkspace(company, worker, newWorker.uid, 'slips'), /ditolak/);
+console.log('PASS: direct employee account, leave, overtime, claims, work assignment, KPI and payslip in Sherwanis Simulasi.');
