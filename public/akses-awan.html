@@ -31,6 +31,7 @@
       <span class="field-help">Isi kod yang diberikan oleh DMR untuk syarikat pelanggan.</span>
     </label>
     <button type="submit" disabled>Log masuk</button>
+    <button type="submit" id="register-employee" class="secondary" hidden>Daftar akaun pekerja baharu</button>
     <button type="button" id="reset-password" class="secondary" disabled>Tetapkan semula kata laluan</button>
   </form>
   <div class="install-actions"><button class="secondary" type="button" data-install-app hidden>Pasang Aplikasi</button></div>
@@ -110,20 +111,25 @@
       <label>Pekerja<select id="staff"></select></label>
       <details id="employee-directory" hidden>
         <summary>Urus direktori pekerja</summary>
-        <p>Pautkan rekod kepada UID akaun Firebase pekerja yang telah diwujudkan.</p>
+        <p>Masukkan e-mel pekerja dan kongsi pautan jemputan. Pekerja akan dipautkan selepas mengesahkan e-mel dan log masuk.</p>
         <form id="employee-profile-form" method="post">
           <label>Rekod untuk disunting<select name="existing"><option value="">Pekerja baharu</option></select></label>
-          <label>UID Firebase pekerja<input name="staffUid" maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" required></label>
+          <label id="staff-email-label">E-mel pekerja<input type="email" name="staffEmail" autocomplete="off" maxlength="254" required></label>
           <div class="form-row">
             <label>Nama penuh<input name="displayName" maxlength="100" required></label>
             <label>No. pekerja<input name="staffNumber" maxlength="32"></label>
             <label>Jawatan<input name="jobTitle" maxlength="80"></label>
             <label>Jabatan<input name="department" maxlength="80"></label>
           </div>
-          <label>Status<select name="active"><option value="yes">Aktif</option><option value="no">Tidak aktif</option></select></label>
-          <button type="submit">Simpan pekerja</button>
+          <label id="staff-active-label" hidden>Status<select name="active"><option value="yes">Aktif</option><option value="no">Tidak aktif</option></select></label>
+          <button type="submit">Cipta jemputan</button>
         </form>
         <p id="employee-profile-status" role="status"></p>
+        <label id="employee-invite-link-label" hidden>Pautan jemputan<input id="employee-invite-link" readonly></label>
+        <section aria-labelledby="pending-invites-title">
+          <h3 id="pending-invites-title">Jemputan pekerja</h3>
+          <ul id="employee-invites" class="records"></ul>
+        </section>
       </details>
       <div id="manage-workspace" class="management-workspace" hidden>
         <div class="admin-modules">

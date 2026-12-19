@@ -1,8 +1,8 @@
-import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
+import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, registerEmployeeAccount, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
-  advanceTask, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
-  listMembers, listRequests, listScheduledShifts, listWorkspace, publishSlip, readAttendance, recordAttendance,
-  saveEmployeeProfile, saveScheduledShift,
+  acceptEmployeeInvite, advanceTask, cancelEmployeeInvite, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
+  listEmployeeInvites, listMembers, listRequests, listScheduledShifts, listWorkspace, publishSlip, readAttendance, recordAttendance,
+  saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift,
   reviewRequest, submitRequest, updateKpi
 } from './uat-data.js';
 
@@ -14,6 +14,8 @@ const companyPicker = ui('company');
 const staffPicker = ui('staff');
 const scheduleForm = ui('schedule-form');
 const employeeProfile = ui('employee-profile-form');
+const inviteCompany = new URL(location.href).searchParams.get('jemputan');
+const registerEmployee = ui('register-employee');
 const eaForm = ui('ea-draft');
 const approvalFilter = ui('approval-filter');
 const requestForm = ui('request-form');
@@ -280,15 +282,69 @@ async function showEmployee(context) {
 
 function loadEmployeeProfile() {
   const fields = view?.staffRecords?.get(employeeProfile.elements.existing.value)?.fields;
-  const uid = employeeProfile.elements.staffUid;
-  uid.value = fields ? employeeProfile.elements.existing.value : '';
-  uid.readOnly = Boolean(fields);
+  const address = employeeProfile.elements.staffEmail;
+  address.value = fields?.email?.stringValue ?? '';
+  address.disabled = Boolean(fields);
+  ui('staff-email-label').hidden = Boolean(fields) && !address.value;
+  ui('staff-active-label').hidden = !fields;
+  employeeProfile.querySelector('button[type="submit"]').textContent = fields ? 'Simpan pekerja' : 'Cipta jemputan';
+  ui('employee-invite-link-label').hidden = true;
   for (const key of ['displayName', 'staffNumber', 'jobTitle', 'department']) {
     employeeProfile.elements[key].value = fields?.[key]?.stringValue ?? '';
   }
   employeeProfile.elements.active.value = fields?.active?.booleanValue === false ? 'no' : 'yes';
 }
 employeeProfile.elements.existing.onchange = loadEmployeeProfile;
+
+function employeeInviteLink(company) {
+  const link = new URL('/akses-awan.html', location.origin);
+  link.searchParams.set('jemputan', company);
+  return link.href;
+}
+
+async function showInviteLink(company) {
+  const field = ui('employee-invite-link');
+  field.value = employeeInviteLink(company);
+  ui('employee-invite-link-label').hidden = false;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    return 'Pautan disalin. Kongsi pautan dengan pekerja yang dijemput.';
+  } catch {
+    field.select();
+    return 'Salin pautan di bawah dan kongsi dengan pekerja yang dijemput.';
+  }
+}
+
+async function showEmployeeInvites(context) {
+  const list = ui('employee-invites');
+  list.replaceChildren(node('li', 'Memuatkan jemputan…'));
+  try {
+    const invites = await listEmployeeInvites(context.company, context.session);
+    if (!current(context)) return;
+    context.employeeInvites = new Map(invites.map(record => [record.name.split('/').at(-1), record]));
+    list.replaceChildren();
+    if (!invites.length) list.append(node('li', 'Tiada jemputan menunggu.'));
+    for (const [email, invite] of context.employeeInvites) {
+      const expired = Date.parse(invite.fields.updatedAt.timestampValue) + 7 * 86400000 <= Date.now();
+      const row = node('li', invite.fields.displayName.stringValue + ' · ' + email + (expired ? ' · Tamat tempoh' : ' · Menunggu'));
+      if (!expired) row.append(workspaceButton('Salin pautan', async () => {
+        ui('employee-profile-status').textContent = await showInviteLink(context.company);
+      }));
+      row.append(workspaceButton('Batalkan jemputan', async button => {
+        button.disabled = true;
+        try {
+          await cancelEmployeeInvite(context.company, context.session, email, invite);
+          if (current(context)) await showEmployeeInvites(context);
+        } catch (error) {
+          if (current(context)) ui('employee-profile-status').textContent = error.message;
+        } finally { button.disabled = false; }
+      }));
+      list.append(row);
+    }
+  } catch (error) {
+    if (current(context)) list.replaceChildren(node('li', error.message));
+  }
+}
 
 employeeProfile.onsubmit = async event => {
   event.preventDefault();
@@ -304,11 +360,24 @@ employeeProfile.onsubmit = async event => {
   const action = employeeProfile.querySelector('button[type="submit"]');
   action.disabled = true;
   try {
-    await saveEmployeeProfile(context.company, context.session, input.staffUid,
-      { ...profile, active: input.active === 'yes' }, context.staffRecords.get(input.existing));
-    if (!current(context)) return;
-    await refresh();
-    if (session === context.session && view?.company === context.company) status.textContent = 'Rekod pekerja disimpan.';
+    if (input.existing) {
+      await saveEmployeeProfile(context.company, context.session, input.existing,
+        { ...profile, active: input.active === 'yes' }, context.staffRecords.get(input.existing));
+      if (!current(context)) return;
+      await refresh();
+      if (session === context.session && view?.company === context.company) status.textContent = 'Rekod pekerja disimpan.';
+    } else {
+      const email = input.staffEmail.trim().toLowerCase();
+      if ([...context.staffRecords.values()].some(record => record.fields.email?.stringValue === email)) {
+        throw new Error('E-mel ini sudah dipautkan kepada seorang pekerja di syarikat ini.');
+      }
+      await saveEmployeeInvite(context.company, context.session, email, profile, context.employeeInvites?.get(email));
+      if (!current(context)) return;
+      employeeProfile.reset();
+      loadEmployeeProfile();
+      status.textContent = await showInviteLink(context.company);
+      await showEmployeeInvites(context);
+    }
   } catch (error) {
     if (current(context)) status.textContent = error.message;
   } finally { action.disabled = false; }
@@ -351,6 +420,7 @@ async function showManagement(context) {
   ui('settings-role').textContent = context.role === 'owner' ? 'Majikan' : 'HR';
   ui('settings-subscription').hidden = !environment.production || context.role !== 'owner';
   ui('settings-subscription-note').hidden = !ui('settings-subscription').hidden;
+  if (environment.production) await showEmployeeInvites(context);
 }
 
 function highlightManagementLink() {
@@ -641,6 +711,11 @@ try {
     ui('workspace-code-label').hidden = false;
     document.title = 'Dashboard Production | DMR HR & Payroll';
     ui('heading').textContent = 'Log masuk DMR HR Production';
+    if (/^[a-z0-9][a-z0-9-]{2,59}$/.test(inviteCompany ?? '')) {
+      signIn.elements.workspaceCode.value = inviteCompany;
+      signIn.elements.workspaceCode.readOnly = true;
+      registerEmployee.hidden = false;
+    }
   }
   signIn.querySelector('button[type=submit]').disabled = false;
   resetButton.disabled = false;
@@ -656,9 +731,21 @@ signIn.onsubmit = async event => {
   pendingVerification = undefined;
   verificationButton.hidden = true;
   const { email, password, workspaceCode } = Object.fromEntries(new FormData(signIn));
-  signIn.reset();
+  signIn.elements.password.value = '';
+  registerEmployee.disabled = true;
   try {
-    const account = await signInUat(apiKey, email, password);
+    if (event.submitter === registerEmployee) {
+      if (!environment.production || registerEmployee.hidden) return;
+      if (password.length < 8) throw new Error('Gunakan kata laluan sekurang-kurangnya 8 aksara.');
+      const account = await registerEmployeeAccount(apiKey, email.trim(), password);
+      pendingVerification = account;
+      verificationButton.hidden = false;
+      verificationButton.disabled = false;
+      await sendVerificationEmail(apiKey, account);
+      notice('Akaun dicipta. Buka pautan pengesahan dalam e-mel, kemudian kembali ke halaman ini untuk log masuk.');
+      return;
+    }
+    const account = await signInUat(apiKey, email.trim(), password);
     if (!(await isEmailVerified(apiKey, account))) {
       pendingVerification = account;
       verificationButton.disabled = false;
@@ -675,6 +762,9 @@ signIn.onsubmit = async event => {
     memberships = new Map(ids.map((id, index) => [id, roles[index]])
       .filter(([, role]) => ['owner', 'hr', 'employee'].includes(role)));
     if (production && workspaceCode && !memberships.has(workspaceCode)) {
+      if (await acceptEmployeeInvite(workspaceCode, account, email)) memberships.set(workspaceCode, 'employee');
+    }
+    if (production && workspaceCode && !memberships.has(workspaceCode)) {
       throw new Error('Akses kepada kod ruang kerja ini belum diberikan atau langganan belum aktif.');
     }
     if (!owner && !memberships.size) throw new Error('Akaun ini belum diberi peranan syarikat.');
@@ -689,6 +779,7 @@ signIn.onsubmit = async event => {
     notice(error.message);
   } finally {
     button.disabled = false;
+    registerEmployee.disabled = false;
   }
 };
 

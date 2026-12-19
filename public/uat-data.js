@@ -122,28 +122,69 @@ export async function reviewRequest(session, record, decision) {
     { updateTime: record.updateTime }, ['status'])]);
 }
 
-export async function listMembers(company, session) {
+async function listCompanyCollection(company, session, collection) {
   const records = [];
   let nextPageToken;
   do {
     const params = new URLSearchParams({ pageSize: '100' });
     if (nextPageToken) params.set('pageToken', nextPageToken);
-    const page = await get(companyPath(company) + '/members?' + params, session);
+    const page = await get(companyPath(company) + '/' + collection + '?' + params, session);
     records.push(...(page?.documents ?? []));
     nextPageToken = page?.nextPageToken;
   } while (nextPageToken);
   return records;
 }
 
+export const listMembers = (company, session) => listCompanyCollection(company, session, 'members');
+export const listEmployeeInvites = (company, session) => listCompanyCollection(company, session, 'employeeInvites');
+
+const employeeProfileKeys = ['displayName', 'staffNumber', 'jobTitle', 'department'];
+
+function invitationPath(company, email) {
+  const normalized = email.trim().toLowerCase();
+  if (normalized.length > 254 || !/^[a-z0-9._+%-]+@[a-z0-9.-]+[.][a-z]+$/.test(normalized)) {
+    throw new Error('Masukkan e-mel pekerja yang sah.');
+  }
+  return companyPath(company) + '/employeeInvites/' + normalized;
+}
+
+export function saveEmployeeInvite(company, session, email, profile, previous) {
+  const fields = Object.fromEntries(employeeProfileKeys.map(key => [key, value(profile[key])]));
+  return commit(session, [write(invitationPath(company, email), { ...fields, updatedBy: value(session.uid) },
+    'updatedAt', previous ? { updateTime: previous.updateTime } : { exists: false })]);
+}
+
+export function cancelEmployeeInvite(company, session, email, invite) {
+  return commit(session, [{ delete: documents() + '/' + invitationPath(company, email),
+    currentDocument: { updateTime: invite.updateTime } }]);
+}
+
+export async function acceptEmployeeInvite(company, session, email) {
+  const path = invitationPath(company, email);
+  const invite = await get(path.split('/').map(encodeURIComponent).join('/'), session);
+  if (!invite) return false;
+  if (Date.parse(invite.fields.updatedAt.timestampValue) + 7 * 86400000 <= Date.now()) {
+    throw new Error('Jemputan tamat tempoh. Minta HR buat jemputan baharu.');
+  }
+  const profile = Object.fromEntries(employeeProfileKeys.map(key => [key, invite.fields[key]]));
+  await commit(session, [
+    write(companyPath(company) + '/members/' + session.uid, {
+      ...profile, role: value('employee'), active: { booleanValue: true },
+      email: value(email.trim().toLowerCase()), updatedBy: value(session.uid)
+    }, 'updatedAt', { exists: false }),
+    { delete: documents() + '/' + path, currentDocument: { updateTime: invite.updateTime } }
+  ]);
+  return true;
+}
+
 export function saveEmployeeProfile(company, session, uid, profile, previous) {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('UID Firebase pekerja tidak sah.');
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !previous) throw new Error('Pilih rekod pekerja yang sedia ada.');
   const fields = {
-    role: value('employee'), active: { booleanValue: profile.active },
-    displayName: value(profile.displayName), staffNumber: value(profile.staffNumber),
-    jobTitle: value(profile.jobTitle), department: value(profile.department), updatedBy: value(session.uid)
+    ...Object.fromEntries(employeeProfileKeys.map(key => [key, value(profile[key])])),
+    role: value('employee'), active: { booleanValue: profile.active }, updatedBy: value(session.uid),
+    ...(previous.fields.email && { email: previous.fields.email })
   };
-  return commit(session, [write(companyPath(company) + '/members/' + uid, fields, 'updatedAt',
-    previous ? { updateTime: previous.updateTime } : { exists: false })]);
+  return commit(session, [write(companyPath(company) + '/members/' + uid, fields, 'updatedAt', { updateTime: previous.updateTime })]);
 }
 
 const integer = number => ({ integerValue: String(number) });

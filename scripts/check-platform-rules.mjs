@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { configureFirebase } from '../public/firebase-access.js';
 import { featureArray, integer, isPlatformAdmin, listPlatformRecords, provisionCompany, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
-import { getMembership, listMembers, listScheduledShifts, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
+import { acceptEmployeeInvite, cancelEmployeeInvite, getMembership, listEmployeeInvites, listMembers, listScheduledShifts, saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
 
 const project = 'dmr360-hr-production';
 const company = 'sherwanis-simulasi';
@@ -39,7 +39,7 @@ async function account(label, verified) {
   if (verified) await fetchJson(idApi + 'projects/' + project + '/accounts:update', 'POST',
     { localId: created.localId, emailVerified: true }, 'owner');
   const result = await fetchJson(idApi + 'accounts:signInWithPassword?key=emulator', 'POST', options);
-  return { uid: result.localId, idToken: result.idToken };
+  return { uid: result.localId, idToken: result.idToken, email };
 }
 
 configureFirebase(project);
@@ -139,14 +139,23 @@ assert.equal(await getMembership(customer, customerOwner), 'owner');
 await assert.rejects(listMembers(customer, owner), /ditolak/);
 
 const employee = { displayName: 'Pekerja Ujian', staffNumber: 'A101', jobTitle: 'Eksekutif', department: 'Operasi', active: true };
-await assert.rejects(saveEmployeeProfile(customer, worker, customerEmployee.uid, employee), /ditolak/);
-await assert.rejects(saveEmployeeProfile(customer, customerOwner, customerOwner.uid, employee));
-await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, employee);
+await assert.rejects(saveEmployeeInvite(customer, worker, customerEmployee.email, employee), /ditolak/);
+await saveEmployeeInvite(customer, customerOwner, customerEmployee.email, employee);
+await assert.rejects(acceptEmployeeInvite(customer, worker, customerEmployee.email), /ditolak/);
+await assert.rejects(listEmployeeInvites(customer, customerEmployee), /ditolak/);
+await saveEmployeeInvite(customer, customerOwner, unverified.email, employee);
+await assert.rejects(acceptEmployeeInvite(customer, unverified, unverified.email), /ditolak/);
+const pending = (await listEmployeeInvites(customer, customerOwner)).find(row => row.name.endsWith('/' + unverified.email));
+await cancelEmployeeInvite(customer, customerOwner, unverified.email, pending);
+assert.equal(await acceptEmployeeInvite(customer, customerEmployee, customerEmployee.email), true);
+assert.equal(await acceptEmployeeInvite(customer, customerEmployee, customerEmployee.email), false);
 assert.equal(await getMembership(customer, customerEmployee), 'employee');
 assert.equal(await getMembership(company, customerEmployee), null);
 await assert.rejects(listMembers(customer, customerEmployee), /ditolak/);
 await assert.rejects(listMembers(customer, admin), /ditolak/);
 const workerRecord = (await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid));
+await assert.rejects(saveEmployeeProfile(customer, worker, customerEmployee.uid, employee, workerRecord), /ditolak/);
 await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, { ...employee, active: false }, workerRecord);
+assert.equal((await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid)).fields.email.stringValue, customerEmployee.email);
 assert.equal(await getMembership(customer, customerEmployee), null);
 console.log('PASS: company onboarding, subscription gate, employee directory and tenant isolation.');

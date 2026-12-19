@@ -40,6 +40,18 @@ export async function signInUat(apiKey, email, password, request = fetch) {
   return { idToken, uid: localId };
 }
 
+export async function registerEmployeeAccount(apiKey, email, password, request = fetch) {
+  const response = await authRequest('signUp', apiKey, { email, password, returnSecureToken: true }, request);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (data.error?.message === 'EMAIL_EXISTS') throw new Error('E-mel ini sudah berdaftar. Log masuk atau tetapkan semula kata laluan.');
+    if (data.error?.message?.startsWith('WEAK_PASSWORD')) throw new Error('Kata laluan terlalu pendek atau tidak memenuhi syarat. Gunakan sekurang-kurangnya 8 aksara.');
+    throw new Error('Akaun pekerja belum dapat didaftarkan. Cuba lagi.');
+  }
+  if (!data.idToken || !data.localId) throw new Error('Sesi Firebase tidak sah.');
+  return { idToken: data.idToken, uid: data.localId };
+}
+
 export async function isEmailVerified(apiKey, session, request = fetch) {
   const response = await authRequest('lookup', apiKey, { idToken: session.idToken }, request);
   if (!response.ok) throw new Error('Pengesahan emel tidak dapat disemak.');
