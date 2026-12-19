@@ -67,3 +67,25 @@ dd { margin: 0; }
 
 #plan-features label { display: flex; align-items: center; gap: .5rem; }
 #plan-features input { width: 1.2rem; min-height: 1.2rem; }
+
+.management-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+}
+.management-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #ecf3ee;
+  color: #154631;
+  font-weight: 700;
+  text-decoration: none;
+}
+.management-links a:hover { background: #d6e9de; }
+.management-workspace .admin-modules { grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); }
+#payment-workspace form, #yearly-year { max-width: 420px; }
+#payment-workspace { margin-bottom: 12px; }
+#management-settings dd { overflow-wrap: anywhere; }
