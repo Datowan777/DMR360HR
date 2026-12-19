@@ -27,8 +27,8 @@
     <label>E-mel akaun<input required type="email" name="email" autocomplete="username"></label>
     <label>Kata laluan<input required type="password" name="password" autocomplete="current-password"></label>
     <label id="workspace-code-label" hidden>Kod ruang kerja syarikat
-      <input name="workspaceCode" maxlength="60" pattern="[a-z0-9][a-z0-9\-]{2,59}" autocomplete="off">
-      <span class="field-help">Isi kod yang diberikan oleh DMR untuk syarikat pelanggan.</span>
+      <input name="workspaceCode" maxlength="60" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="workspace-code-help">
+      <span class="field-help" id="workspace-code-help">Gunakan kod daripada majikan. Untuk Sherwanis Simulasi, kodnya <strong>sherwanis-simulasi</strong>.</span>
     </label>
     <button type="submit" disabled>Log masuk</button>
     <button type="submit" id="register-employee" class="secondary" hidden>Tetapkan kata laluan untuk pekerja berdaftar</button>
@@ -47,15 +47,28 @@
     <div id="company-summary" class="summary"></div>
     <section id="employee" hidden>
       <section class="attendance panel" aria-labelledby="attendance-heading">
-      <h2 id="attendance-heading">Kehadiran hari ini</h2>
-      <p id="attendance-status" class="attendance-state" aria-live="polite"></p>
-      <p class="attendance-guide">Ambil selfie dengan kamera depan untuk setiap Clock In dan Clock Out.</p>
-      <div class="clock-actions">
-        <button type="button" id="clock-in" class="clock-in" disabled>Clock In</button>
-        <button type="button" id="clock-out" class="clock-out" disabled>Clock Out</button>
-      </div>
+        <div class="attendance-header">
+          <h2 id="attendance-heading">Kehadiran hari ini</h2>
+          <p id="attendance-status" class="attendance-state" aria-live="polite"></p>
+        </div>
+        <p class="attendance-meta"><time id="attendance-date"></time> <span id="attendance-schedule" hidden></span></p>
+        <dl class="attendance-times">
+          <div><dt>Waktu masuk</dt><dd id="attendance-in">—</dd></div>
+          <div><dt>Waktu keluar</dt><dd id="attendance-out">—</dd></div>
+        </dl>
+        <p id="attendance-guide" class="attendance-guide">Ambil selfie dengan kamera depan untuk merekod kehadiran.</p>
+        <div class="clock-actions" aria-describedby="attendance-guide">
+          <button type="button" id="clock-in" class="clock-in" disabled>Clock In</button>
+          <button type="button" id="clock-out" class="clock-out" disabled>Clock Out</button>
+        </div>
+        <a href="#attendance-history" class="attendance-history-link">Lihat rekod kehadiran</a>
       </section>
-      <nav class="shortcuts" aria-label="Tindakan pekerja">
+      <nav class="employee-links" aria-label="Kerja dan gaji">
+        <a href="#staff-tasks">Arahan kerja</a>
+        <a href="#staff-slips">Gaji dan caruman</a>
+      </nav>
+      <h2 id="employee-shortcuts-title">Tindakan segera</h2>
+      <nav class="shortcuts" aria-labelledby="employee-shortcuts-title">
         <a href="#request-form" data-request="cuti">Mohon Cuti</a>
         <a href="#request-form" data-request="ot">Mohon OT</a>
         <a href="#staff-kpis">KPI Saya</a>
@@ -80,7 +93,7 @@
       <section class="panel" id="staff-tasks"><h2>Arahan kerja</h2><ul id="task-list" class="records"></ul></section>
       <section class="panel" id="staff-kpis"><h2>KPI saya</h2><ul id="kpi-list" class="records"></ul></section>
       <section class="panel" id="staff-slips"><h2>Slip gaji</h2><ul id="slip-list" class="records"></ul></section>
-      <details class="panel"><summary>10 sesi kehadiran terkini</summary><ul id="shifts" class="records"></ul></details>
+      <details class="panel" id="attendance-history"><summary>10 sesi kehadiran terkini</summary><ul id="shifts" class="records"></ul></details>
       <section class="panel">
       <h2>Permohonan saya</h2>
       <form id="request-form" method="post">
@@ -93,6 +106,7 @@
         <button type="submit">Hantar permohonan</button>
       </form>
       </section>
+      <div class="install-actions"><button class="secondary" type="button" data-install-app hidden>Pasang Aplikasi</button></div>
     </section>
     <nav id="management-nav" class="panel" aria-labelledby="management-nav-title" hidden>
       <h2 id="management-nav-title">Pentadbiran</h2>
