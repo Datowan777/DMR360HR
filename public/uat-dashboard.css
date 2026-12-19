@@ -139,3 +139,106 @@ dd { margin: 0; }
 #employee-profile-form { margin-top: 12px; }
 #employee-profile-status:empty { display: none; }
 .field-help { font-size: .82rem; font-weight: 400; }
+
+:root {
+  --dmr-navy: #142948;
+  --dmr-text: #203652;
+  --dmr-muted: #50647b;
+  --dmr-teal: #066e70;
+  --dmr-teal-soft: #e5f5f3;
+  --dmr-border: #d9e3ed;
+  color: var(--dmr-text);
+  background: #f1f5f9;
+}
+.corporate-header {
+  min-height: 74px;
+  padding: 12px clamp(14px, 3vw, 27px);
+  border-radius: 13px;
+  background: var(--dmr-navy);
+}
+.corporate-header .corporate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: #fff;
+}
+.corporate-brand strong, .corporate-brand small { display: block; }
+.corporate-brand strong { font-size: 1.1rem; letter-spacing: .01em; }
+.corporate-brand small { color: #c3d7e7; font-weight: 500; font-size: .78rem; }
+.corporate-brand .corporate-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #8edbd6;
+  color: #142948;
+  font-weight: 850;
+}
+.corporate-header .pill {
+  color: #f2fffd;
+  background: #284666;
+  white-space: normal;
+  text-align: center;
+}
+.dashboard h1 { margin-block: 20px 12px; }
+.panel, .card, #sign-in { border-color: var(--dmr-border); box-shadow: 0 2px 5px #14294808; }
+input, select, textarea { color: var(--dmr-text); border-color: #aebed0; }
+button:not(.clock-in, .clock-out, .secondary) { background: var(--dmr-teal); }
+button.secondary { color: var(--dmr-navy); background: #edf3f8; border-color: var(--dmr-border); }
+a { color: var(--dmr-teal); }
+:focus-visible { outline-color: #087d83; }
+.company-toolbar { padding: 13px 15px; border: 1px solid var(--dmr-border); border-radius: 12px; background: #fff; }
+.company-toolbar label { max-width: 460px; }
+.company-toolbar label select { min-width: 0; text-overflow: ellipsis; }
+.dashboard:is([data-role="owner"], [data-role="hr"]) { --management-border: var(--dmr-border); }
+.dashboard:is([data-role="owner"], [data-role="hr"]) #management-nav {
+  background: var(--dmr-navy);
+  color: #fff;
+  border-color: var(--dmr-navy);
+}
+.management-links a {
+  background: #203b5d;
+  color: #f5f9fd;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.management-links a:hover, .management-links a[aria-current="location"] {
+  background: var(--dmr-teal-soft);
+  color: #115a60;
+}
+.management-links a:focus-visible { outline-color: #9ae4e0; }
+.settings-heading { margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--dmr-border); }
+.settings-heading h2 { margin-bottom: 3px; }
+.settings-heading p { color: var(--dmr-muted); margin-bottom: 0; }
+.settings-list details { background: #f6f9fc; }
+.settings-list details[open] { background: #fff; border-color: #85babd; }
+.settings-list details[open] summary { color: var(--dmr-teal); }
+.settings-list a { color: var(--dmr-teal); }
+.settings-list details p, .field-help { color: var(--dmr-muted); }
+.platform-toolbar nav button[aria-pressed="true"] { background: var(--dmr-navy); color: #fff; }
+.billing-table th { background: #edf3f8; color: var(--dmr-navy); }
+.access-list .pill:not(.unavailable), #overview-status[data-inactive="false"] {
+  background: var(--dmr-teal-soft);
+  color: #115a60;
+}
+
+@media (min-width: 980px) {
+  .dashboard:is([data-role="owner"], [data-role="hr"]) #company-access {
+    display: grid;
+    grid-template-columns: minmax(186px, 224px) minmax(0, 1fr);
+    gap: 14px 20px;
+    align-items: start;
+  }
+  .company-toolbar, #company-summary { grid-column: 1 / -1; }
+  .dashboard:is([data-role="owner"], [data-role="hr"]) #company-access > .panel { margin: 0; }
+  .dashboard:is([data-role="owner"], [data-role="hr"]) #company-access > section.panel { grid-column: 2; }
+  #management-nav { grid-column: 1; grid-row: 3 / span 7; position: sticky; top: 16px; }
+  .management-links { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .dashboard { padding: 12px; }
+  .corporate-header { gap: 8px; }
+  .company-toolbar > label { flex-basis: 100%; }
+}

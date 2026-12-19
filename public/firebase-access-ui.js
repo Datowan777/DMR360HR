@@ -339,10 +339,22 @@ async function showManagement(context) {
   ui('settings-schedule').hidden = !environment.production;
   ui('approval-filter-label').hidden = false;
   ui('settings-company').textContent = context.companyName;
+  ui('settings-company-code').textContent = context.company;
   ui('settings-role').textContent = context.role === 'owner' ? 'Majikan' : 'HR';
   ui('settings-subscription').hidden = !environment.production || context.role !== 'owner';
   ui('settings-subscription-note').hidden = !ui('settings-subscription').hidden;
 }
+
+function highlightManagementLink() {
+  const links = ui('management-nav').querySelectorAll('a');
+  const active = [...links].find(link => link.hash === location.hash) ?? links[0];
+  for (const link of links) {
+    if (link === active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', highlightManagementLink);
+highlightManagementLink();
 
 async function showRequests(context, uid, after) {
   const operation = {};

@@ -9,7 +9,10 @@
 </head>
 <body>
 <main class="dashboard">
-  <header class="brand"><a href="/">DMR HR <span>&amp; Payroll</span></a><span class="pill" id="environment-label">UAT · Data simulasi</span></header>
+  <header class="brand corporate-header">
+    <a href="/" class="corporate-brand"><span class="corporate-mark" aria-hidden="true">D</span><span><strong>DMR OneBiz</strong><small>HR &amp; Payroll</small></span></a>
+    <span class="pill" id="environment-label">UAT · Data simulasi</span>
+  </header>
   <h1 id="heading">Dashboard Firebase UAT</h1>
   <form id="sign-in" method="post">
     <label>E-mel akaun<input required type="email" name="email" autocomplete="username"></label>
@@ -25,7 +28,7 @@
   <p id="platform-admin-link" hidden><a href="/platform-admin.html">Log masuk Super Admin</a></p>
   <p id="notice" role="status" aria-live="polite">Memuatkan konfigurasi Firebase.</p>
   <section id="company-access" hidden>
-    <div class="uat-toolbar">
+    <div class="uat-toolbar company-toolbar">
       <label>Syarikat<select id="company"></select></label>
       <button type="button" id="refresh" class="secondary">Muat semula</button>
       <button type="button" id="sign-out" class="secondary">Log keluar</button>
@@ -199,12 +202,16 @@
       <a href="#management">Tukar pekerja</a>
     </section>
     <section id="management-settings" class="panel" hidden>
-      <h2>Tetapan Sistem</h2>
+      <header class="settings-heading">
+        <h2>Tetapan Sistem</h2>
+        <p>Urus konfigurasi dan modul ruang kerja syarikat.</p>
+      </header>
       <div class="settings-list">
         <details open>
           <summary>Syarikat</summary>
           <dl>
             <dt>Syarikat</dt><dd id="settings-company"></dd>
+            <dt>Kod ruang kerja</dt><dd id="settings-company-code"></dd>
             <dt>Peranan</dt><dd id="settings-role"></dd>
           </dl>
           <a href="#management">Lihat pekerja syarikat</a>
