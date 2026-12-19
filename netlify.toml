@@ -1,6 +1,9 @@
 [build]
   publish = "public"
 
+[context.production]
+  command = "node scripts/configure-firebase.mjs"
+
 [context.deploy-preview]
   command = "node scripts/configure-firebase.mjs"
 

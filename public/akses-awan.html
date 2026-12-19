@@ -48,6 +48,7 @@
       <section class="attendance panel" aria-labelledby="attendance-heading">
       <h2 id="attendance-heading">Kehadiran hari ini</h2>
       <p id="attendance-status" class="attendance-state" aria-live="polite"></p>
+      <p class="attendance-guide">Ambil selfie dengan kamera depan untuk setiap Clock In dan Clock Out.</p>
       <div class="clock-actions">
         <button type="button" id="clock-in" class="clock-in" disabled>Clock In</button>
         <button type="button" id="clock-out" class="clock-out" disabled>Clock Out</button>
@@ -62,10 +63,13 @@
       <dialog id="camera" aria-labelledby="camera-title">
         <h2 id="camera-title">Ambil selfie</h2>
         <p id="camera-status" role="status"></p>
-        <video id="camera-video" autoplay muted playsinline hidden></video>
-        <img id="camera-photo" alt="Pratonton selfie" hidden>
+        <div class="camera-frame" id="camera-frame" hidden>
+          <video id="camera-video" autoplay muted playsinline hidden></video>
+          <img id="camera-photo" alt="Pratonton selfie" hidden>
+        </div>
         <div class="uat-toolbar">
           <button type="button" id="capture" disabled>Ambil selfie</button>
+          <button type="button" id="retry-camera" class="secondary" hidden>Cuba buka kamera</button>
           <button type="button" id="retake" class="secondary" hidden>Ambil semula</button>
           <button type="button" id="confirm-clock" disabled>Simpan rekod</button>
           <button type="button" id="cancel-clock" class="secondary">Batal</button>

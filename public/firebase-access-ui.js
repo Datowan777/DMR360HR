@@ -34,6 +34,7 @@ let isOwner;
 let view;
 let stream;
 let cameraAttempt;
+let cameraContext;
 let selfie;
 let saving = false;
 
@@ -64,6 +65,9 @@ function stopCamera() {
 function resetCamera() {
   stopCamera();
   selfie = undefined;
+  cameraContext = undefined;
+  ui('camera-frame').hidden = true;
+  ui('retry-camera').hidden = true;
   video.hidden = true;
   preview.hidden = true;
   preview.removeAttribute('src');
@@ -207,6 +211,10 @@ scheduleForm.onsubmit = async event => {
 };
 
 async function refresh() {
+  if (dialog.open) {
+    dialog.close();
+    resetCamera();
+  }
   const company = companyPicker.value;
   const role = isOwner ? 'owner' : memberships.get(company);
   const context = { company, role, session };
@@ -456,69 +464,99 @@ staffPicker.addEventListener('change', async () => {
   }
 });
 
+function expectedClockAction(context) {
+  return context.state?.fields.clockedIn?.booleanValue ? 'Clock Out' : 'Clock In';
+}
+
+const cameraErrors = {
+  NotAllowedError: 'Akses kamera ditolak. Benarkan kamera untuk laman ini dalam tetapan pelayar, kemudian cuba semula.',
+  NotFoundError: 'Tiada kamera dikesan. Buka aplikasi pada telefon atau peranti yang mempunyai kamera.',
+  NotReadableError: 'Kamera sedang digunakan atau tidak tersedia. Tutup aplikasi kamera lain dan cuba semula.',
+  SecurityError: 'Pelayar menyekat kamera. Buka laman melalui Chrome atau Safari dan semak kebenaran kamera.'
+};
+
 async function openCamera(action) {
+  const context = view;
+  if (saving || context?.role !== 'employee' || action !== expectedClockAction(context)) return;
   resetCamera();
+  cameraContext = context;
   const attempt = {};
   cameraAttempt = attempt;
   ui('camera-title').textContent = action + ' dengan selfie';
-  ui('camera-status').textContent = 'Benarkan kamera depan untuk mengambil selfie.';
+  ui('camera-status').textContent = 'Benarkan akses kamera depan untuk mengambil selfie.';
   dialog.dataset.action = action;
   if (!dialog.open) dialog.showModal();
   try {
-    const feed = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 } } });
-    if (cameraAttempt !== attempt || !dialog.open) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new DOMException('Camera unavailable', 'SecurityError');
+    }
+    const feed = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: { ideal: 'user' }, width: { ideal: 640 } }
+    });
+    if (cameraAttempt !== attempt || !dialog.open || !current(context)) {
       feed.getTracks().forEach(track => track.stop());
       return;
     }
     stream = feed;
-    video.srcObject = stream;
+    video.srcObject = feed;
+    ui('camera-frame').hidden = false;
     video.hidden = false;
     await video.play();
-    if (cameraAttempt === attempt && dialog.open) ui('capture').disabled = false;
-  } catch {
-    if (cameraAttempt === attempt && dialog.open) {
-      resetCamera();
-      ui('camera-status').textContent = 'Kamera tidak dapat dibuka. Benarkan akses kamera dan cuba lagi.';
-    }
+    if (cameraAttempt !== attempt || !dialog.open) return;
+    ui('capture').disabled = false;
+    ui('camera-status').textContent = 'Pastikan wajah jelas dan pencahayaan mencukupi. Kemudian tekan Ambil selfie.';
+  } catch (error) {
+    if (cameraAttempt !== attempt || !dialog.open) return;
+    resetCamera();
+    ui('camera-status').textContent = cameraErrors[error.name] ?? 'Kamera tidak dapat dibuka. Cuba lagi.';
+    ui('retry-camera').hidden = false;
   }
 }
 
 clockIn.onclick = () => openCamera('Clock In');
 clockOut.onclick = () => openCamera('Clock Out');
-ui('retake').onclick = () => openCamera(dialog.dataset.action);
+for (const id of ['retry-camera', 'retake']) ui(id).onclick = () => openCamera(dialog.dataset.action);
 ui('cancel-clock').onclick = () => dialog.close();
 dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
-dialog.addEventListener('close', resetCamera);
+dialog.addEventListener('close', () => { if (!dialog.open) resetCamera(); });
 window.addEventListener('pagehide', () => { dialog.close(); resetCamera(); });
 
 ui('capture').onclick = () => {
-  if (!video.videoWidth || !video.videoHeight) return;
-  const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  let jpeg = canvas.toDataURL('image/jpeg', 0.72);
-  if (jpeg.length > 120000) jpeg = canvas.toDataURL('image/jpeg', 0.45);
-  if (jpeg.length > 120000 || !jpeg.startsWith('data:image/jpeg;base64,')) {
-    ui('camera-status').textContent = 'Gambar melebihi had yang ditetapkan. Cuba ambil semula.';
+  if (!video.videoWidth || !video.videoHeight) {
+    ui('camera-status').textContent = 'Kamera belum sedia. Tunggu sebentar dan tekan Ambil selfie sekali lagi.';
     return;
   }
-  selfie = jpeg.split(',')[1];
-  preview.src = jpeg;
-  preview.hidden = false;
-  video.hidden = true;
-  stopCamera();
-  ui('capture').disabled = true;
-  ui('confirm-clock').disabled = false;
-  ui('retake').hidden = false;
-  ui('camera-status').textContent = 'Semak selfie sebelum menyimpan rekod kehadiran.';
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    let jpeg = canvas.toDataURL('image/jpeg', 0.72);
+    if (jpeg.length > 120022) jpeg = canvas.toDataURL('image/jpeg', 0.45);
+    const [mime, bytes] = jpeg.split(',');
+    if (mime !== 'data:image/jpeg;base64' || !bytes || atob(bytes).length < 512 || atob(bytes).length > 90000) {
+      ui('camera-status').textContent = 'Selfie tidak memenuhi saiz yang diperlukan. Cuba ambil semula dengan pencahayaan yang lebih baik.';
+      return;
+    }
+    selfie = bytes;
+    preview.src = jpeg;
+    preview.hidden = false;
+    video.hidden = true;
+    stopCamera();
+    ui('capture').disabled = true;
+    ui('confirm-clock').disabled = false;
+    ui('retake').hidden = false;
+    ui('camera-status').textContent = 'Semak selfie sebelum menyimpan rekod kehadiran.';
+  } catch {
+    ui('camera-status').textContent = 'Selfie gagal diproses. Cuba ambil sekali lagi.';
+  }
 };
 
 ui('confirm-clock').onclick = async () => {
-  const context = view;
-  if (saving || !selfie || context.role !== 'employee') return;
-  if (clockOut.disabled === (dialog.dataset.action === 'Clock Out')) return;
+  const context = cameraContext;
+  if (saving || !selfie || !context || !current(context) || context.role !== 'employee') return;
+  if (dialog.dataset.action !== expectedClockAction(context)) return;
   saving = true;
   ui('confirm-clock').disabled = true;
   ui('cancel-clock').disabled = true;
@@ -527,10 +565,15 @@ ui('confirm-clock').onclick = async () => {
   try {
     await recordAttendance(context.company, context.session, context.state, selfie);
     dialog.close();
-    if (current(context)) await refresh();
+    if (current(context)) {
+      await refresh();
+      notice('Rekod kehadiran disimpan di Firebase.');
+    }
   } catch (error) {
-    ui('camera-status').textContent = error.message;
-    ui('confirm-clock').disabled = false;
+    if (dialog.open && current(context)) {
+      ui('camera-status').textContent = error.message;
+      ui('confirm-clock').disabled = false;
+    }
   } finally {
     saving = false;
     ui('cancel-clock').disabled = false;
@@ -683,6 +726,8 @@ verificationButton.onclick = async () => {
 companyPicker.onchange = refresh;
 ui('refresh').onclick = refresh;
 ui('sign-out').onclick = () => {
+  dialog.close();
+  resetCamera();
   session = undefined;
   view = undefined;
   ui('company-access').hidden = true;
