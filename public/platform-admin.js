@@ -15,6 +15,9 @@ const money = new Intl.NumberFormat('ms-MY', { style: 'currency', currency: 'MYR
 const formatSen = sen => money.format(Number(sen) / 100);
 const cycles = { monthly: 'Bulanan', annual: 'Tahunan' };
 const statuses = { draft: 'Draf', active: 'Aktif', archived: 'Arkib', trial: 'Percubaan', suspended: 'Digantung', expired: 'Tamat' };
+const companyFilter = ui('overview-company');
+const navButtons = [...document.querySelectorAll('[data-admin-view]')];
+const dateFormat = new Intl.DateTimeFormat('ms-MY', { dateStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' });
 let session;
 let apiKey;
 let data;
@@ -41,13 +44,91 @@ function list(id, items) {
   }));
 }
 
+function showView(view) {
+  for (const button of navButtons) {
+    const current = button.dataset.adminView === view;
+    button.setAttribute('aria-pressed', String(current));
+    ui('admin-' + button.dataset.adminView).hidden = !current;
+  }
+  if (view === 'overview') renderOverview();
+}
+
+for (const button of navButtons) button.onclick = () => showView(button.dataset.adminView);
+companyFilter.onchange = renderOverview;
+
+function selectCompanyEditor(view, form) {
+  form.elements.company.value = companyFilter.value;
+  form.elements.company.dispatchEvent(new Event('change'));
+  showView(view);
+  form.elements.company.focus();
+}
+
+ui('edit-company-subscription').onclick = () => selectCompanyEditor('subscriptions', subscriptionForm);
+ui('record-company-payment').onclick = () => selectCompanyEditor('payments', paymentForm);
+
+function renderOverview() {
+  const company = companyFilter.value;
+  ui('overview-company-details').hidden = !company;
+  if (!company || !data) return;
+
+  const subscription = data.subscriptions.find(row => recordId(row) === company)?.fields;
+  const end = Date.parse(subscription?.endAt.timestampValue);
+  let status = subscription?.status.stringValue;
+  if (['trial', 'active'].includes(status) && end <= Date.now()) status = 'expired';
+  const active = ['trial', 'active'].includes(status) && end > Date.now();
+  const warning = ui('subscription-warning');
+  warning.textContent = {
+    expired: 'Langganan telah tamat. Semak tarikh tamat dalam Urus langganan.',
+    suspended: 'Langganan digantung. Semak status dalam Urus langganan.'
+  }[status] ?? '';
+  warning.hidden = !warning.textContent;
+
+  const statusLabel = ui('overview-status');
+  statusLabel.textContent = statuses[status] ?? 'Belum berlanggan';
+  statusLabel.dataset.inactive = String(!active);
+  ui('overview-plan').textContent = subscription?.planName.stringValue ?? '—';
+  ui('overview-price').textContent = subscription ? formatSen(subscription.priceSen.integerValue) : '—';
+  ui('overview-cycle').textContent = cycles[subscription?.cycle.stringValue] ?? '—';
+  ui('overview-end').textContent = Number.isFinite(end) ? dateFormat.format(end - 1) : '—';
+
+  const included = new Set(subscription?.features.arrayValue.values?.map(value => value.stringValue));
+  ui('overview-features').replaceChildren(...Object.entries(features).map(([id, label]) => {
+    const item = document.createElement('li');
+    const badge = document.createElement('span');
+    const enabled = included.has(id) && active;
+    badge.className = enabled ? 'pill' : 'pill unavailable';
+    badge.textContent = enabled ? 'Aktif' : included.has(id) ? 'Akses terhad' : subscription ? 'Tiada dalam pakej' : 'Belum ditetapkan';
+    item.append(label, badge);
+    return item;
+  }));
+
+  const payments = data.payments.map(row => row.fields).filter(row => row.companyId.stringValue === company)
+    .sort((left, right) => right.paidOn.stringValue.localeCompare(left.paidOn.stringValue));
+  const total = payments.reduce((sum, row) => sum + Number(row.amountSen.integerValue), 0);
+  ui('overview-total').textContent = formatSen(total);
+  ui('overview-no-payments').hidden = payments.length > 0;
+  ui('overview-payment-table').hidden = !payments.length;
+  ui('overview-payments').replaceChildren(...payments.map(row => {
+    const payment = document.createElement('tr');
+    const date = Date.parse(row.paidOn.stringValue + 'T00:00:00+08:00');
+    for (const value of [Number.isFinite(date) ? dateFormat.format(date) : row.paidOn.stringValue,
+      row.reference.stringValue, formatSen(row.amountSen.integerValue)]) {
+      payment.insertCell().textContent = value;
+    }
+    return payment;
+  }));
+}
+
 async function refresh(account) {
   const [companies, plans, subscriptions, payments] = await Promise.all(
     ['companies', 'salesPlans', 'salesSubscriptions', 'salesPayments'].map(name => listPlatformRecords(account, name))
   );
   if (account !== session) return;
-  data = { companies, plans, subscriptions };
+  data = { plans, subscriptions, payments };
   const companyNames = new Map(companies.map(row => [recordId(row), row.fields.name?.stringValue ?? recordId(row)]));
+  setOptions(companyFilter, [...companyNames], 'Pilih syarikat');
+  if (!companyFilter.value && companies.length === 1) companyFilter.value = recordId(companies[0]);
+  renderOverview();
   setOptions(planForm.elements.existing, plans.map(row => [recordId(row), row.fields.name.stringValue]), 'Pakej baharu');
   setOptions(subscriptionForm.elements.company, [...companyNames], 'Pilih syarikat');
   setOptions(paymentForm.elements.company, [...companyNames], 'Pilih syarikat');
