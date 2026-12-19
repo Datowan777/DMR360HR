@@ -287,3 +287,7 @@ a { color: var(--dmr-teal); }
 
 #employee-invite-link-label { margin-block: 12px; }
 #pending-invites-title { margin-top: 18px; }
+#statutory-payroll { display: grid; gap: 10px; min-width: 0; }
+.payroll-checkbox { display: flex; align-items: start; }
+.payroll-checkbox input { width: 18px; min-height: 18px; flex: 0 0 18px; }
+#payroll-calculation { color: var(--dmr-teal); font-weight: 650; }

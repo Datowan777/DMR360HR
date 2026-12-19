@@ -31,7 +31,7 @@
       <span class="field-help">Isi kod yang diberikan oleh DMR untuk syarikat pelanggan.</span>
     </label>
     <button type="submit" disabled>Log masuk</button>
-    <button type="submit" id="register-employee" class="secondary" hidden>Daftar akaun pekerja baharu</button>
+    <button type="submit" id="register-employee" class="secondary" hidden>Tetapkan kata laluan untuk pekerja berdaftar</button>
     <button type="button" id="reset-password" class="secondary" disabled>Tetapkan semula kata laluan</button>
   </form>
   <div class="install-actions"><button class="secondary" type="button" data-install-app hidden>Pasang Aplikasi</button></div>
@@ -111,7 +111,7 @@
       <label>Pekerja<select id="staff"></select></label>
       <details id="employee-directory" hidden>
         <summary>Urus direktori pekerja</summary>
-        <p>Masukkan e-mel pekerja dan kongsi pautan jemputan. Pekerja akan dipautkan selepas mengesahkan e-mel dan log masuk.</p>
+        <p>Daftar menggunakan e-mel pekerja. Pekerja sahkan e-mel sebelum akses diaktifkan.</p>
         <form id="employee-profile-form" method="post">
           <label>Rekod untuk disunting<select name="existing"><option value="">Pekerja baharu</option></select></label>
           <label id="staff-email-label">E-mel pekerja<input type="email" name="staffEmail" autocomplete="off" maxlength="254" required></label>
@@ -121,13 +121,16 @@
             <label>Jawatan<input name="jobTitle" maxlength="80"></label>
             <label>Jabatan<input name="department" maxlength="80"></label>
           </div>
+          <div class="form-row">
+            <label>Gaji pokok bulanan (RM)<input type="number" name="baseSalary" min="0" max="1000000" step="0.01"></label>
+            <label id="staff-password-label">Kata laluan awal (pilihan)<input type="password" name="initialPassword" minlength="8" maxlength="128" autocomplete="new-password"></label>
+          </div>
           <label id="staff-active-label" hidden>Status<select name="active"><option value="yes">Aktif</option><option value="no">Tidak aktif</option></select></label>
-          <button type="submit">Cipta jemputan</button>
+          <button type="submit">Daftar pekerja</button>
         </form>
         <p id="employee-profile-status" role="status"></p>
-        <label id="employee-invite-link-label" hidden>Pautan jemputan<input id="employee-invite-link" readonly></label>
         <section aria-labelledby="pending-invites-title">
-          <h3 id="pending-invites-title">Jemputan pekerja</h3>
+          <h3 id="pending-invites-title">Pekerja menunggu pengesahan</h3>
           <ul id="employee-invites" class="records"></ul>
         </section>
       </details>
@@ -214,7 +217,19 @@
         <form id="slip-form" method="post">
           <label>Bulan gaji<input type="month" name="period" required></label>
           <label>Gaji kasar (RM)<input type="number" name="gross" min="0.01" max="1000000" step="0.01" required></label>
-          <label>Potongan (RM)<input type="number" name="deductions" min="0" max="1000000" step="0.01" required></label>
+          <label>Potongan lain disemak (RM)<input type="number" name="deductions" min="0" max="1000000" step="0.01" value="0" required></label>
+          <fieldset id="statutory-payroll" hidden>
+            <legend>KWSP, SIP (EIS) dan pendahuluan</legend>
+            <label class="payroll-checkbox"><input type="checkbox" name="standard"> Saya sahkan pekerja warganegara Malaysia umur 18–59 layak untuk KWSP Bahagian A dan SIP. Ini gaji biasa tanpa bonus atau kadar khas.</label>
+            <div class="form-row">
+              <label>Upah tertakluk KWSP (RM)<input type="number" name="epfWage" min="0" max="1000000" step="0.01" placeholder="Gaji kasar jika sama"></label>
+              <label>Upah tertakluk SIP (RM)<input type="number" name="sipWage" min="0" max="1000000" step="0.01" placeholder="Gaji kasar jika sama"></label>
+              <label>Potongan pendahuluan bulan ini (RM)<input type="number" name="advance" min="0" max="1000000" step="0.01" value="0"></label>
+            </div>
+            <p>Masukkan PCB, PERKESO dan potongan lain yang telah disemak dalam ruangan potongan lain. Potongan pendahuluan digunakan untuk bulan ini sahaja.</p>
+            <button type="button" id="calculate-slip" class="secondary">Kira dan semak gaji</button>
+            <output id="payroll-calculation" aria-live="polite"></output>
+          </fieldset>
           <button type="submit">Terbitkan slip simulasi</button>
         </form>
         <ul id="admin-slip-list" class="records"></ul>

@@ -150,7 +150,8 @@ function invitationPath(company, email) {
 
 export function saveEmployeeInvite(company, session, email, profile, previous) {
   const fields = Object.fromEntries(employeeProfileKeys.map(key => [key, value(profile[key])]));
-  return commit(session, [write(invitationPath(company, email), { ...fields, updatedBy: value(session.uid) },
+  return commit(session, [write(invitationPath(company, email), { ...fields, updatedBy: value(session.uid),
+    ...(profile.baseSalarySen === undefined ? {} : { baseSalarySen: integer(profile.baseSalarySen), direct: { booleanValue: true } }) },
     'updatedAt', previous ? { updateTime: previous.updateTime } : { exists: false })]);
 }
 
@@ -163,13 +164,13 @@ export async function acceptEmployeeInvite(company, session, email) {
   const path = invitationPath(company, email);
   const invite = await get(path.split('/').map(encodeURIComponent).join('/'), session);
   if (!invite) return false;
-  if (Date.parse(invite.fields.updatedAt.timestampValue) + 7 * 86400000 <= Date.now()) {
+  if (!invite.fields.direct?.booleanValue && Date.parse(invite.fields.updatedAt.timestampValue) + 7 * 86400000 <= Date.now()) {
     throw new Error('Jemputan tamat tempoh. Minta HR buat jemputan baharu.');
   }
   const profile = Object.fromEntries(employeeProfileKeys.map(key => [key, invite.fields[key]]));
   await commit(session, [
     write(companyPath(company) + '/members/' + session.uid, {
-      ...profile, role: value('employee'), active: { booleanValue: true },
+      ...profile, ...(invite.fields.baseSalarySen && { baseSalarySen: invite.fields.baseSalarySen }), role: value('employee'), active: { booleanValue: true },
       email: value(email.trim().toLowerCase()), updatedBy: value(session.uid)
     }, 'updatedAt', { exists: false }),
     { delete: documents() + '/' + path, currentDocument: { updateTime: invite.updateTime } }
@@ -182,7 +183,8 @@ export function saveEmployeeProfile(company, session, uid, profile, previous) {
   const fields = {
     ...Object.fromEntries(employeeProfileKeys.map(key => [key, value(profile[key])])),
     role: value('employee'), active: { booleanValue: profile.active }, updatedBy: value(session.uid),
-    ...(previous.fields.email && { email: previous.fields.email })
+    ...(previous.fields.email && { email: previous.fields.email }),
+    ...(profile.baseSalarySen !== undefined && { baseSalarySen: integer(profile.baseSalarySen) })
   };
   return commit(session, [write(companyPath(company) + '/members/' + uid, fields, 'updatedAt', { updateTime: previous.updateTime })]);
 }
@@ -238,8 +240,8 @@ export function updateKpi(session, record, actual) {
     null, { updateTime: record.updateTime }, ['actual'])]);
 }
 
-export function publishSlip(company, session, uid, { period, grossSen, deductionsSen }) {
+export function publishSlip(company, session, uid, { period, ...amounts }) {
   const path = workspacePath(company, uid) + '/slips/' + period;
-  return commit(session, [write(path, { period: value(period), grossSen: integer(grossSen), deductionsSen: integer(deductionsSen) },
+  return commit(session, [write(path, { period: value(period), ...Object.fromEntries(Object.entries(amounts).map(([key, amount]) => [key, integer(amount)])) },
     'createdAt', { exists: false })]);
 }

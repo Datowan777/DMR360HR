@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { monthlyPayroll, ringgitToSen } from '../public/payroll-calculator.js';
 import { configureFirebase } from '../public/firebase-access.js';
 import { featureArray, integer, isPlatformAdmin, listPlatformRecords, provisionCompany, savePlatformRecord, simulateInvoicePayment, string, timestamp } from '../public/platform-data.js';
-import { acceptEmployeeInvite, cancelEmployeeInvite, getMembership, listEmployeeInvites, listMembers, listScheduledShifts, saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
+import { acceptEmployeeInvite, cancelEmployeeInvite, getMembership, listEmployeeInvites, listMembers, listScheduledShifts, listWorkspace, publishSlip, saveEmployeeInvite, saveEmployeeProfile, saveScheduledShift, submitRequest } from '../public/uat-data.js';
 
 const project = 'dmr360-hr-production';
 const company = 'sherwanis-simulasi';
@@ -138,7 +139,7 @@ await savePlatformRecord(admin, 'salesSubscriptions/' + customer, {
 assert.equal(await getMembership(customer, customerOwner), 'owner');
 await assert.rejects(listMembers(customer, owner), /ditolak/);
 
-const employee = { displayName: 'Pekerja Ujian', staffNumber: 'A101', jobTitle: 'Eksekutif', department: 'Operasi', active: true };
+const employee = { displayName: 'Pekerja Ujian', staffNumber: 'A101', jobTitle: 'Eksekutif', department: 'Operasi', active: true, baseSalarySen: 260000 };
 await assert.rejects(saveEmployeeInvite(customer, worker, customerEmployee.email, employee), /ditolak/);
 await saveEmployeeInvite(customer, customerOwner, customerEmployee.email, employee);
 await assert.rejects(acceptEmployeeInvite(customer, worker, customerEmployee.email), /ditolak/);
@@ -154,6 +155,28 @@ assert.equal(await getMembership(company, customerEmployee), null);
 await assert.rejects(listMembers(customer, customerEmployee), /ditolak/);
 await assert.rejects(listMembers(customer, admin), /ditolak/);
 const workerRecord = (await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid));
+assert.equal(workerRecord.fields.baseSalarySen.integerValue, '260000');
+const payroll = monthlyPayroll({ period: '2026-12', grossSen: 260000, epfWageSen: 260000, sipWageSen: 260000, advanceSen: 10000, otherSen: 0 });
+assert.equal(payroll.epfEmployeeSen, 28600);
+assert.equal(payroll.epfEmployerSen, 33800);
+assert.equal(payroll.sipEmployeeSen, 510);
+assert.equal(payroll.deductionsSen, 39110);
+assert.equal(ringgitToSen('5000.01'), 500001);
+const band = monthlyPayroll({ ...payroll, grossSen: 500001, epfWageSen: 500001, sipWageSen: 500001 });
+assert.equal(band.epfEmployeeSen, 56100);
+assert.equal(band.epfEmployerSen, 61200);
+const cap = monthlyPayroll({ ...payroll, grossSen: 630000, epfWageSen: 630000, sipWageSen: 630000 });
+assert.equal(cap.sipEmployeeSen, 1190);
+await assert.rejects(publishSlip(customer, customerOwner, customerEmployee.uid, payroll), /ditolak/);
+await savePlatformRecord(admin, 'salesPlans/customer-payroll', { ...plan, name: string('Ujian Gaji'), features: featureArray(['payslips']) });
+const oldCustomerSubscription = (await listPlatformRecords(admin, 'salesSubscriptions')).find(row => row.name.endsWith('/' + customer));
+await savePlatformRecord(admin, 'salesSubscriptions/' + customer, {
+  ...subscription, features: featureArray(['payslips']), planId: string('customer-payroll'), planName: string('Ujian Gaji')
+}, oldCustomerSubscription);
+await assert.rejects(publishSlip(customer, customerOwner, customerEmployee.uid, { ...payroll, deductionsSen: 1 }), /ditolak/);
+await publishSlip(customer, customerOwner, customerEmployee.uid, payroll);
+assert.equal((await listWorkspace(customer, customerEmployee, customerEmployee.uid, 'slips'))[0].fields.advanceSen.integerValue, '10000');
+
 await assert.rejects(saveEmployeeProfile(customer, worker, customerEmployee.uid, employee, workerRecord), /ditolak/);
 await saveEmployeeProfile(customer, customerOwner, customerEmployee.uid, { ...employee, active: false }, workerRecord);
 assert.equal((await listMembers(customer, customerOwner)).find(row => row.name.endsWith('/' + customerEmployee.uid)).fields.email.stringValue, customerEmployee.email);

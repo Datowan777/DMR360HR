@@ -1,3 +1,4 @@
+import { monthlyPayroll, ringgitToSen } from './payroll-calculator.js';
 import { configureFirebase, hasUatOwnerRole, isEmailVerified, readCompany, registerEmployeeAccount, sendPasswordReset, sendVerificationEmail, signInUat } from './firebase-access.js';
 import {
   acceptEmployeeInvite, advanceTask, cancelEmployeeInvite, countClockedIn, createKpi, createTask, getAttendanceState, getMembership, getShift,
@@ -128,7 +129,11 @@ function showYearlySummary(rows) {
     const totals = [
       ['Bilangan slip', String(count)],
       ['Gaji kasar', money.format(gross / 100)],
-      ['Potongan', money.format(deductions / 100)],
+      ...Object.entries({
+      epfEmployeeSen: 'KWSP pekerja', epfEmployerSen: 'KWSP majikan', sipEmployeeSen: 'SIP pekerja',
+      sipEmployerSen: 'SIP majikan', advanceSen: 'Potongan pendahuluan', otherSen: 'Potongan lain'
+    }).flatMap(([key, label]) => fields[key] ? [[label, money.format(Number(fields[key].integerValue) / 100)]] : []),
+    ['Jumlah potongan', money.format(deductions / 100)],
       ['Gaji bersih', money.format((gross - deductions) / 100)]
     ];
     eaForm.dataset.gross = String(gross);
@@ -287,8 +292,11 @@ function loadEmployeeProfile() {
   address.disabled = Boolean(fields);
   ui('staff-email-label').hidden = Boolean(fields) && !address.value;
   ui('staff-active-label').hidden = !fields;
-  employeeProfile.querySelector('button[type="submit"]').textContent = fields ? 'Simpan pekerja' : 'Cipta jemputan';
-  ui('employee-invite-link-label').hidden = true;
+  employeeProfile.querySelector('button[type="submit"]').textContent = fields ? 'Simpan pekerja' : 'Daftar pekerja';
+  employeeProfile.elements.baseSalary.value = fields?.baseSalarySen ? Number(fields.baseSalarySen.integerValue) / 100 : '';
+  employeeProfile.elements.initialPassword.value = '';
+  employeeProfile.elements.initialPassword.disabled = Boolean(fields);
+  ui('staff-password-label').hidden = Boolean(fields);
   for (const key of ['displayName', 'staffNumber', 'jobTitle', 'department']) {
     employeeProfile.elements[key].value = fields?.[key]?.stringValue ?? '';
   }
@@ -296,41 +304,21 @@ function loadEmployeeProfile() {
 }
 employeeProfile.elements.existing.onchange = loadEmployeeProfile;
 
-function employeeInviteLink(company) {
-  const link = new URL('/akses-awan.html', location.origin);
-  link.searchParams.set('jemputan', company);
-  return link.href;
-}
-
-async function showInviteLink(company) {
-  const field = ui('employee-invite-link');
-  field.value = employeeInviteLink(company);
-  ui('employee-invite-link-label').hidden = false;
-  try {
-    await navigator.clipboard.writeText(field.value);
-    return 'Pautan disalin. Kongsi pautan dengan pekerja yang dijemput.';
-  } catch {
-    field.select();
-    return 'Salin pautan di bawah dan kongsi dengan pekerja yang dijemput.';
-  }
-}
-
 async function showEmployeeInvites(context) {
   const list = ui('employee-invites');
-  list.replaceChildren(node('li', 'Memuatkan jemputan…'));
+  list.replaceChildren(node('li', 'Memuatkan pekerja…'));
   try {
     const invites = await listEmployeeInvites(context.company, context.session);
     if (!current(context)) return;
     context.employeeInvites = new Map(invites.map(record => [record.name.split('/').at(-1), record]));
     list.replaceChildren();
-    if (!invites.length) list.append(node('li', 'Tiada jemputan menunggu.'));
-    for (const [email, invite] of context.employeeInvites) {
-      const expired = Date.parse(invite.fields.updatedAt.timestampValue) + 7 * 86400000 <= Date.now();
-      const row = node('li', invite.fields.displayName.stringValue + ' · ' + email + (expired ? ' · Tamat tempoh' : ' · Menunggu'));
-      if (!expired) row.append(workspaceButton('Salin pautan', async () => {
-        ui('employee-profile-status').textContent = await showInviteLink(context.company);
-      }));
-      row.append(workspaceButton('Batalkan jemputan', async button => {
+    const linkedEmails = new Set([...context.staffRecords.values()].map(record =>
+      (record.fields.email?.stringValue ?? record.fields.displayName?.stringValue)?.toLowerCase()));
+    const pending = [...context.employeeInvites].filter(([email]) => !linkedEmails.has(email));
+    if (!pending.length) list.append(node('li', 'Tiada pekerja menunggu pengesahan.'));
+    for (const [email, invite] of pending) {
+      const row = node('li', invite.fields.displayName.stringValue + ' · ' + email + ' · Menunggu pengesahan');
+      row.append(workspaceButton('Batalkan pendaftaran', async button => {
         button.disabled = true;
         try {
           await cancelEmployeeInvite(context.company, context.session, email, invite);
@@ -360,6 +348,8 @@ employeeProfile.onsubmit = async event => {
   const action = employeeProfile.querySelector('button[type="submit"]');
   action.disabled = true;
   try {
+    profile.baseSalarySen = ringgitToSen(input.baseSalary);
+    employeeProfile.elements.initialPassword.value = '';
     if (input.existing) {
       await saveEmployeeProfile(context.company, context.session, input.existing,
         { ...profile, active: input.active === 'yes' }, context.staffRecords.get(input.existing));
@@ -368,15 +358,26 @@ employeeProfile.onsubmit = async event => {
       if (session === context.session && view?.company === context.company) status.textContent = 'Rekod pekerja disimpan.';
     } else {
       const email = input.staffEmail.trim().toLowerCase();
-      if ([...context.staffRecords.values()].some(record => record.fields.email?.stringValue === email)) {
-        throw new Error('E-mel ini sudah dipautkan kepada seorang pekerja di syarikat ini.');
+      if ([...context.staffRecords.values()].some(record => (record.fields.email?.stringValue ?? record.fields.displayName?.stringValue)?.toLowerCase() === email)) {
+        throw new Error('E-mel ini sudah dipautkan. Pilih rekod pekerja sedia ada untuk menetapkan gaji.');
       }
       await saveEmployeeInvite(context.company, context.session, email, profile, context.employeeInvites?.get(email));
       if (!current(context)) return;
       employeeProfile.reset();
       loadEmployeeProfile();
-      status.textContent = await showInviteLink(context.company);
-      await showEmployeeInvites(context);
+      status.textContent = 'Pekerja didaftarkan. Pekerja boleh buka Log Masuk dengan kod ruang kerja ' + context.company + '.';
+      if (input.initialPassword) {
+        try {
+          const account = await registerEmployeeAccount(apiKey, email, input.initialPassword);
+          await sendVerificationEmail(apiKey, account);
+          if (current(context)) status.textContent = 'Pekerja dan akaun didaftarkan. E-mel pengesahan dihantar.';
+        } catch (error) {
+          if (current(context)) status.textContent = error.code === 'EMAIL_EXISTS'
+            ? 'Rekod syarikat disimpan. Akaun sedia ada dikekalkan. Pekerja boleh log masuk untuk mengaktifkan akses.'
+            : 'Rekod syarikat disimpan. Pekerja boleh buka Log Masuk untuk menetapkan kata laluan atau meminta pengesahan e-mel.';
+        }
+      }
+      if (current(context)) await showEmployeeInvites(context);
     }
   } catch (error) {
     if (current(context)) status.textContent = error.message;
@@ -511,6 +512,10 @@ staffPicker.addEventListener('change', async () => {
   ui('manage-workspace').hidden = true;
   ui('payslip').close();
   for (const id of ['task-form', 'kpi-form', 'slip-form']) ui(id).reset();
+  ui('statutory-payroll').hidden = !environment.production;
+  ui('payroll-calculation').textContent = '';
+  const base = context.staffRecords?.get(uid)?.fields.baseSalarySen;
+  if (base && Number(base.integerValue) > 0) ui('slip-form').elements.gross.value = Number(base.integerValue) / 100;
   if (!uid) {
     panel.textContent = 'Pilih pekerja untuk melihat sesi terkini.';
     return;
@@ -714,8 +719,8 @@ try {
     if (/^[a-z0-9][a-z0-9-]{2,59}$/.test(inviteCompany ?? '')) {
       signIn.elements.workspaceCode.value = inviteCompany;
       signIn.elements.workspaceCode.readOnly = true;
-      registerEmployee.hidden = false;
     }
+    registerEmployee.hidden = false;
   }
   signIn.querySelector('button[type=submit]').disabled = false;
   resetButton.disabled = false;
@@ -736,6 +741,7 @@ signIn.onsubmit = async event => {
   try {
     if (event.submitter === registerEmployee) {
       if (!environment.production || registerEmployee.hidden) return;
+      if (!workspaceCode) throw new Error('Masukkan kod ruang kerja daripada majikan.');
       if (password.length < 8) throw new Error('Gunakan kata laluan sekurang-kurangnya 8 aksara.');
       const account = await registerEmployeeAccount(apiKey, email.trim(), password);
       pendingVerification = account;
@@ -967,6 +973,39 @@ function workspaceRow(context, uid, name, record) {
   return item;
 }
 
+function preparePayroll(data) {
+  const grossSen = ringgitToSen(data.gross);
+  const deductionsSen = ringgitToSen(data.deductions);
+  const advanceSen = ringgitToSen(data.advance ?? '');
+  if (!data.standard) {
+    if (data.epfWage || data.sipWage) throw new Error('Sahkan kategori caruman untuk pengiraan automatik, atau masukkan jumlah yang disemak sebagai potongan lain.');
+    if (deductionsSen + advanceSen > grossSen) throw new Error('Potongan melebihi gaji kasar.');
+    return { period: data.period, grossSen, deductionsSen: deductionsSen + advanceSen,
+      ...(advanceSen ? { advanceSen, otherSen: deductionsSen } : {}) };
+  }
+  return monthlyPayroll({
+    period: data.period, grossSen, epfWageSen: data.epfWage ? ringgitToSen(data.epfWage) : grossSen,
+    sipWageSen: data.sipWage ? ringgitToSen(data.sipWage) : grossSen, advanceSen, otherSen: deductionsSen
+  });
+}
+
+const payrollForm = ui('slip-form');
+payrollForm.addEventListener('input', () => { ui('payroll-calculation').textContent = ''; });
+ui('calculate-slip').onclick = () => {
+  if (!payrollForm.reportValidity()) return;
+  const output = ui('payroll-calculation');
+  try {
+    const result = preparePayroll(Object.fromEntries(new FormData(payrollForm)));
+    const amount = sen => money.format(sen / 100);
+    const items = result.epfEmployeeSen === undefined ? [] : [
+      'KWSP pekerja ' + amount(result.epfEmployeeSen), 'KWSP majikan ' + amount(result.epfEmployerSen),
+      'SIP pekerja ' + amount(result.sipEmployeeSen), 'SIP majikan ' + amount(result.sipEmployerSen)
+    ];
+    if (result.advanceSen) items.push('Pendahuluan ' + amount(result.advanceSen));
+    output.textContent = [...items, 'Gaji bersih ' + amount(result.grossSen - result.deductionsSen)].join(' · ');
+  } catch (error) { output.textContent = error.message; }
+};
+
 for (const [id, submit] of Object.entries({
   'task-form': (context, uid, data) =>
     createTask(context.company, context.session, uid, { title: data.title.trim(), date: data.date }),
@@ -975,10 +1014,7 @@ for (const [id, submit] of Object.entries({
       title: data.title.trim(), period: data.period, target: Number(data.target), actual: Number(data.actual)
     }),
   'slip-form': (context, uid, data) =>
-    publishSlip(context.company, context.session, uid, {
-      period: data.period, grossSen: Math.round(Number(data.gross) * 100),
-      deductionsSen: Math.round(Number(data.deductions) * 100)
-    })
+    publishSlip(context.company, context.session, uid, preparePayroll(data))
 })) {
   const form = ui(id);
   form.onsubmit = event => {
@@ -991,7 +1027,10 @@ for (const [id, submit] of Object.entries({
     if (id === 'slip-form' && Number(data.deductions) > Number(data.gross)) return notice('Potongan melebihi gaji kasar.');
     return workspaceAction(context, uid, form.querySelector('button'), async () => {
       await submit(context, uid, data);
-      if (selected(context, uid)) form.reset();
+      if (selected(context, uid)) {
+        form.reset();
+        if (id === 'slip-form') ui('payroll-calculation').textContent = '';
+      }
     }, 'Rekod disimpan di Firebase.');
   };
 }

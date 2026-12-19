@@ -129,11 +129,12 @@ service cloud.firestore {
         return data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
           && data.get('staffNumber', '') is string && data.get('staffNumber', '').size() <= 32
           && data.get('jobTitle', '') is string && data.get('jobTitle', '').size() <= 80
-          && data.get('department', '') is string && data.get('department', '').size() <= 80;
+          && data.get('department', '') is string && data.get('department', '').size() <= 80
+          && data.get('baseSalarySen', 0) is int && data.get('baseSalarySen', 0) >= 0 && data.get('baseSalarySen', 0) <= 100000000;
       }
 
       function validMember(data, role) {
-        return data.keys().hasOnly(['role', 'active', 'displayName', 'staffNumber', 'jobTitle', 'department', 'email', 'updatedBy', 'updatedAt'])
+        return data.keys().hasOnly(['role', 'active', 'displayName', 'staffNumber', 'jobTitle', 'department', 'baseSalarySen', 'email', 'updatedBy', 'updatedAt'])
           && data.role == role && data.active is bool && validProfile(data)
           && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
       }
@@ -151,10 +152,11 @@ service cloud.firestore {
         let invite = get(path).data;
         return verifiedAccount() && request.auth.uid == uid && invitedEmail(data.email)
           && productionCompany() && exists(path) && !existsAfter(path)
-          && request.time < invite.updatedAt + duration.value(7, 'd')
+          && (invite.get('direct', false) == true || request.time < invite.updatedAt + duration.value(7, 'd'))
           && validMember(data, 'employee') && data.active
           && data.displayName == invite.displayName && data.staffNumber == invite.staffNumber
-          && data.jobTitle == invite.jobTitle && data.department == invite.department;
+          && data.jobTitle == invite.jobTitle && data.department == invite.department
+          && data.get('baseSalarySen', 0) == invite.get('baseSalarySen', 0);
       }
 
       function hasRole(roles) {
@@ -216,7 +218,8 @@ service cloud.firestore {
         function validInvite() {
           let data = request.resource.data;
           return email.size() <= 254 && email.matches('^[a-z0-9._+%-]+@[a-z0-9.-]+[.][a-z]+$')
-            && data.keys().hasOnly(['displayName', 'staffNumber', 'jobTitle', 'department', 'updatedBy', 'updatedAt'])
+            && data.keys().hasOnly(['displayName', 'staffNumber', 'jobTitle', 'department', 'baseSalarySen', 'direct', 'updatedBy', 'updatedAt'])
+            && data.get('direct', false) is bool
             && data.keys().hasAll(['displayName', 'staffNumber', 'jobTitle', 'department'])
             && validProfile(data) && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
         }
@@ -385,9 +388,29 @@ service cloud.firestore {
         }
 
         match /slips/{period} {
+          function validManualDeductions(data) {
+            return data.keys().hasOnly(['period', 'grossSen', 'deductionsSen', 'createdAt', 'advanceSen', 'otherSen'])
+              && (!('advanceSen' in data) && !('otherSen' in data)
+                || (boundedInt(data.advanceSen, 0, data.grossSen) && boundedInt(data.otherSen, 0, data.grossSen)
+                  && data.deductionsSen == data.advanceSen + data.otherSen));
+          }
+
+          function validBreakdown() {
+            let data = request.resource.data;
+            return !('epfWageSen' in data) ? validManualDeductions(data)
+              : boundedInt(data.epfWageSen, 100000, data.grossSen)
+                && boundedInt(data.sipWageSen, 1, data.grossSen)
+                && boundedInt(data.epfEmployeeSen, 1, data.epfWageSen)
+                && boundedInt(data.epfEmployerSen, 1, data.epfWageSen)
+                && boundedInt(data.sipEmployeeSen, 5, 1190) && data.sipEmployerSen == data.sipEmployeeSen
+                && boundedInt(data.advanceSen, 0, data.grossSen) && boundedInt(data.otherSen, 0, data.grossSen)
+                && data.deductionsSen == data.epfEmployeeSen + data.sipEmployeeSen + data.advanceSen + data.otherSen;
+          }
+
           allow read: if employee() || managedEmployee();
           allow create: if managedEmployee() && featureEnabled('payslips')
-            && request.resource.data.keys().hasOnly(['period', 'grossSen', 'deductionsSen', 'createdAt'])
+            && request.resource.data.keys().hasOnly(['period', 'grossSen', 'deductionsSen', 'createdAt', 'epfWageSen', 'sipWageSen', 'epfEmployeeSen', 'epfEmployerSen', 'sipEmployeeSen', 'sipEmployerSen', 'advanceSen', 'otherSen'])
+            && validBreakdown()
             && validPeriod(period) && period == request.resource.data.period
             && boundedInt(request.resource.data.grossSen, 1, 100000000)
             && boundedInt(request.resource.data.deductionsSen, 0, request.resource.data.grossSen)

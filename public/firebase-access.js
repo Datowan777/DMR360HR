@@ -44,7 +44,11 @@ export async function registerEmployeeAccount(apiKey, email, password, request =
   const response = await authRequest('signUp', apiKey, { email, password, returnSecureToken: true }, request);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (data.error?.message === 'EMAIL_EXISTS') throw new Error('E-mel ini sudah berdaftar. Log masuk atau tetapkan semula kata laluan.');
+    if (data.error?.message === 'EMAIL_EXISTS') {
+      const error = new Error('E-mel ini sudah berdaftar. Log masuk atau tetapkan semula kata laluan.');
+      error.code = 'EMAIL_EXISTS';
+      throw error;
+    }
     if (data.error?.message?.startsWith('WEAK_PASSWORD')) throw new Error('Kata laluan terlalu pendek atau tidak memenuhi syarat. Gunakan sekurang-kurangnya 8 aksara.');
     throw new Error('Akaun pekerja belum dapat didaftarkan. Cuba lagi.');
   }
